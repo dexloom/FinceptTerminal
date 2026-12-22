@@ -178,15 +178,21 @@ QString http_ip_block_text(const QString& server_text, int retry_after_s) {
 /// HttpClient::status_from_error) while the server's own wording still reaches
 /// the user — for 401/403 too: "Incorrect password. You have 2 attempt(s)
 /// remaining", "Your account is not verified yet", "Invalid password".
-std::string http_server_message(const QJsonObject& body, int status, int retry_after_s) {
+std::string http_server_message(const QJsonObject& body, int status, int retry_after_s, bool from_msg = false) {
     const QString prefix = QStringLiteral("HTTP_%1").arg(status);
-    QString msg = HttpClient::error_text_from_body(body);
+    QString msg = from_msg ? body.value(QLatin1String("msg")).toString() : QString();
+    if (msg.isEmpty())
+        msg = HttpClient::error_text_from_body(body);
     if (status == 403 && http_body_is_ip_blocked(body))
         msg = http_ip_block_text(msg, retry_after_s);
     if (msg.isEmpty())
         return prefix.toStdString();
     return (prefix + QStringLiteral(": ") + msg).toStdString();
 }
+
+/// HttpClient::kNoRedirects / kErrorTextFromMsg as they travel with the request (and its reply).
+constexpr auto kHttpNoRedirectsAttribute = static_cast<QNetworkRequest::Attribute>(QNetworkRequest::User + 41);
+constexpr auto kHttpErrorFromMsgAttribute = static_cast<QNetworkRequest::Attribute>(QNetworkRequest::User + 42);
 
 /// Case-insensitive lookup of one header name in a caller's extra headers.
 const QByteArray* http_find_header(const HttpClient::Headers& headers, const char* name) {
@@ -416,6 +422,15 @@ QNetworkRequest HttpClient::build_request(const QString& url, const Headers& ext
     for (auto it = extra_headers.constBegin(); it != extra_headers.constEnd(); ++it) {
         if (it.value().isEmpty() && http_is_auth_header(it.key()))
             continue;
+        if (it.key() == kNoRedirects) {
+            req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+            req.setAttribute(kHttpNoRedirectsAttribute, true);
+            continue;
+        }
+        if (it.key() == kErrorTextFromMsg) {
+            req.setAttribute(kHttpErrorFromMsgAttribute, true);
+            continue;
+        }
         req.setRawHeader(it.key(), it.value());
     }
     return req;
@@ -542,6 +557,21 @@ void HttpClient::handle_reply(QNetworkReply* reply, JsonCallback callback, const
 
         QByteArray data = reply->readAll();
         int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+
+        // kNoRedirects: Qt hands the 3xx over as a successful reply; it is not one.
+        if (status >= 300 && status < 400 && status != 304 &&
+            reply->request().attribute(kHttpNoRedirectsAttribute).toBool()) {
+            const QList<QNetworkReply::RawHeaderPair> headers = reply->rawHeaderPairs();
+            const HttpClientReplyScope reply_scope(&headers, status, true);
+            LOG_WARN("HTTP", logf("Redirect not followed", {{"status", status},
+                                                           {"url", http_log_url(reply->url().toString(), base_url)}}));
+            cb(Result<QJsonDocument>::err(
+                QStringLiteral("HTTP_%1: %2")
+                    .arg(status)
+                    .arg(HttpClient::tr("The server answered with a redirect, which is not followed."))
+                    .toStdString()));
+            return;
+        }
 
         // The *_large() and *_raw() forms: a successful (possibly huge) body never
         // meets QJsonDocument::fromJson on this thread. Errors and 304 take the ordinary
@@ -674,7 +704,9 @@ void HttpClient::handle_reply(QNetworkReply* reply, JsonCallback callback, const
             // inspect_auth_failure() from the response itself). The response
             // headers stay readable through error_header() while the callback
             // runs (Retry-After, X-Data-Error, …).
-            cb(Result<QJsonDocument>::err(http_server_message(body, status, http_retry_after_seconds(reply))));
+            cb(Result<QJsonDocument>::err(
+                http_server_message(body, status, http_retry_after_seconds(reply),
+                                    reply->request().attribute(kHttpErrorFromMsgAttribute).toBool())));
             return;
         }
 

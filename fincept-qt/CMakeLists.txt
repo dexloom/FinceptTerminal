@@ -1458,6 +1458,9 @@ set(SERVICE_SOURCES
     src/services/databento/DatabentoService.cpp
     src/services/dbnomics/DBnomicsService.cpp
     src/services/dbnomics/DBnomicsDecode.cpp
+    src/services/defi/DefiService.cpp
+    src/services/defi/DefiDecode.cpp
+    src/services/defi/DefiSettings.cpp
     src/services/gov_data/GovDataService.cpp
     src/services/gov_data/GovDataDecode.cpp
     src/services/equity/EquityResearchService.cpp
@@ -2187,6 +2190,18 @@ set(SCREEN_SOURCES
     src/screens/dbnomics/DBnomicsChartWidget.cpp
     src/screens/dbnomics/DBnomicsSelectionPanel.cpp
     src/screens/dbnomics/DBnomicsScreen.cpp
+    src/screens/defi/DefiScreen.cpp
+    src/screens/defi/DefiPoolsTab.cpp
+    src/screens/defi/DefiLendingTab.cpp
+    src/screens/defi/DefiBorrowersPage.cpp
+    src/screens/defi/DefiWalletTab.cpp
+    src/screens/defi/DefiWidgets.cpp
+    src/screens/defi/DefiLiquidityChart.cpp
+    src/screens/defi/DefiCurveChart.cpp
+    src/screens/defi/DefiServerDialog.cpp
+    src/screens/defi/DefiJobBox.cpp
+    src/screens/defi/DefiSeriesChart.cpp
+    src/screens/defi/DefiHistoryPanel.cpp
 
     # Code Editor (Fincept Notebook) — partial-class split: see header comment.
     src/screens/code_editor/CodeEditorScreen.cpp
@@ -2914,6 +2929,19 @@ set_source_files_properties(
     src/screens/dbnomics/DBnomicsDataTable.cpp
     src/screens/dbnomics/DBnomicsScreen.cpp
     src/screens/dbnomics/DBnomicsSelectionPanel.cpp
+    # DeFi files — file-local helpers in anonymous namespaces
+    src/screens/defi/DefiScreen.cpp
+    src/screens/defi/DefiPoolsTab.cpp
+    src/screens/defi/DefiLendingTab.cpp
+    src/screens/defi/DefiBorrowersPage.cpp
+    src/screens/defi/DefiWalletTab.cpp
+    src/screens/defi/DefiWidgets.cpp
+    src/screens/defi/DefiLiquidityChart.cpp
+    src/screens/defi/DefiCurveChart.cpp
+    src/screens/defi/DefiJobBox.cpp
+    src/screens/defi/DefiSeriesChart.cpp
+    src/screens/defi/DefiHistoryPanel.cpp
+    src/services/defi/DefiDecode.cpp
     src/screens/docs/DocsScreen.cpp
     src/screens/docs/DocsScreen_Pages_Intro.cpp
     src/screens/docs/DocsScreen_Pages_Trading.cpp

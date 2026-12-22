@@ -1,0 +1,111 @@
+{
+ "chain": 1,
+ "block": 26685429,
+ "block_hash": "0x6bcb9b96063d1c3b636eb5dfa3cb4d4762f3956bc6c49ac5eff246f9e0858368",
+ "ts": 1797936371,
+ "age_s": 17,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "token0": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  "token1": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+  "pools": [
+   {
+    "protocol": "uniswap_v2",
+    "id": "0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc",
+    "token0": {
+     "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "symbol": "USDC",
+     "name": "USD Coin",
+     "decimals": 6
+    },
+    "token1": {
+     "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+     "symbol": "WETH",
+     "name": "Wrapped Ether",
+     "decimals": 18
+    },
+    "fee_pips": 3000,
+    "tick_spacing": null,
+    "price": 0.0006771020703803496,
+    "price_inverse": 1476.8822069001626,
+    "sqrt_price_x96": null,
+    "tick": null,
+    "liquidity": null,
+    "balance0": {
+     "raw": "7885958662108",
+     "amount": 7885958.662108
+    },
+    "balance1": {
+     "raw": "5339598937047178320344",
+     "amount": 5339.598937047178
+    },
+    "reserve0": {
+     "raw": "7885958662108",
+     "amount": 7885958.662108
+    },
+    "reserve1": {
+     "raw": "5339598937047178320344",
+     "amount": 5339.598937047178
+    },
+    "lp_total_supply": "70516893794867253",
+    "protocol_fee": {
+     "share_denominator0": 6,
+     "share_denominator1": 6,
+     "accrued0": null,
+     "accrued1": null
+    }
+   },
+   {
+    "protocol": "uniswap_v3",
+    "id": "0xe0554a476a092703abdb3ef35c80e0d76d32939f",
+    "token0": {
+     "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "symbol": "USDC",
+     "name": "USD Coin",
+     "decimals": 6
+    },
+    "token1": {
+     "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+     "symbol": "WETH",
+     "name": "Wrapped Ether",
+     "decimals": 18
+    },
+    "fee_pips": 100,
+    "tick_spacing": 1,
+    "price": 0.0006780502564105606,
+    "price_inverse": 1474.8169336204753,
+    "sqrt_price_x96": "2063053669004787004247413555086148",
+    "tick": 203357,
+    "liquidity": "40646932802365900",
+    "balance0": {
+     "raw": "847239625910",
+     "amount": 847239.62591
+    },
+    "balance1": {
+     "raw": "1437674068236077642878",
+     "amount": 1437.6740682360776
+    },
+    "reserve0": null,
+    "reserve1": null,
+    "lp_total_supply": null,
+    "protocol_fee": {
+     "share_denominator0": 4,
+     "share_denominator1": 4,
+     "accrued0": {
+      "raw": "18916655",
+      "amount": 18.916655
+     },
+     "accrued1": {
+      "raw": "13387425917659091",
+      "amount": 0.013387425917659092
+     }
+    }
+   }
+  ],
+  "v4": {
+   "complete": false,
+   "note": "only v4 pools without a hook at common fee tiers were looked for: others may exist"
+  }
+ }
+}

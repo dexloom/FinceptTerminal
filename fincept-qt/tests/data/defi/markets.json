@@ -1,0 +1,146 @@
+{
+ "chain": 1,
+ "block": 26685428,
+ "block_hash": "0x03fc19b72a699e83d23bf9fb9e846a539708e417e75b126ca49a8d656d292caf",
+ "ts": 1797936359,
+ "age_s": 25,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "listed": true,
+  "source": {
+   "fetched_at": 1797936380,
+   "stale": false
+  },
+  "ranked_by": "supply_usd",
+  "total": 365,
+  "offset": 0,
+  "not_on_chain": 0,
+  "markets": [
+   {
+    "id": "0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64",
+    "loan_token": {
+     "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "symbol": "USDC",
+     "decimals": 6
+    },
+    "collateral_token": {
+     "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+     "symbol": "cbBTC",
+     "decimals": 8
+    },
+    "irm": "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
+    "lltv": "860000000000000000",
+    "lltv_value": 0.86,
+    "idle": false,
+    "listed": true,
+    "oracle": {
+     "address": "0xa6d6950c9f177f1de7f7757fb33539e3ec60182a",
+     "price": "456714557349200000000000000000000000000",
+     "price_decimals": 34,
+     "value": 45671.45573492,
+     "from_chainlink_v2_factory": true
+    },
+    "state": {
+     "last_update": 1797935963,
+     "accrued_seconds": 396,
+     "fee": "0",
+     "fee_value": 0.0,
+     "total_supply_assets": {
+      "raw": "258937687644193",
+      "value": 258937687.644193,
+      "usd": 258876586.1180396
+     },
+     "total_supply_shares": "234527917687102366728",
+     "total_borrow_assets": {
+      "raw": "220084269644740",
+      "value": 220084269.64474,
+      "usd": 220032336.35963193
+     },
+     "total_borrow_shares": "196649543070649941528",
+     "available_liquidity": {
+      "raw": "38853417999453",
+      "value": 38853417.999453,
+      "usd": 38844249.75840767
+     },
+     "interest_accrued": "92451961",
+     "stored_supply_assets": "258937595192232",
+     "stored_borrow_assets": "220084177192779"
+    },
+    "rates": {
+     "borrow_rate_per_second": "1060796386",
+     "borrow_apy": 0.03401912787682929,
+     "supply_apy": 0.028841728930062,
+     "utilisation": 0.8499507029936809,
+     "rate_at_target_apr": 0.034909872589728004
+    },
+    "loan_price_usd": 0.99976403,
+    "collateral_price_usd": 45662.33,
+    "warnings": [],
+    "errors": []
+   },
+   {
+    "id": "0xe51f9aaad25d0e755429cf77076b3c2d37cb1228ed81f8a5482f2102c220eef5",
+    "loan_token": {
+     "address": "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
+     "symbol": "PYUSD",
+     "decimals": 6
+    },
+    "collateral_token": {
+     "address": "0x73e0c0d45e048d25fc26fa3159b0aa04bfa4db98",
+     "symbol": "kBTC",
+     "decimals": 8
+    },
+    "irm": "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
+    "lltv": "860000000000000000",
+    "lltv_value": 0.86,
+    "idle": false,
+    "listed": true,
+    "oracle": {
+     "address": "0x007db14ca0d171fa583955fef3917b2b9a95cf18",
+     "price": "456794400442453336418672619787212606891",
+     "price_decimals": 34,
+     "value": 45679.44004424533,
+     "from_chainlink_v2_factory": true
+    },
+    "state": {
+     "last_update": 1797935771,
+     "accrued_seconds": 588,
+     "fee": "0",
+     "fee_value": 0.0,
+     "total_supply_assets": {
+      "raw": "134940729082572",
+      "value": 134940729.082572,
+      "usd": 134917142.79253566
+     },
+     "total_supply_shares": "132544196574496563337",
+     "total_borrow_assets": {
+      "raw": "121452024704339",
+      "value": 121452024.704339,
+      "usd": 121430796.10494094
+     },
+     "total_borrow_shares": "119013204742727637515",
+     "available_liquidity": {
+      "raw": "13488704378233",
+      "value": 13488704.378233,
+      "usd": 13486346.68759473
+     },
+     "interest_accrued": "93168997",
+     "stored_supply_assets": "134940635913575",
+     "stored_borrow_assets": "121451931535342"
+    },
+    "rates": {
+     "borrow_rate_per_second": "1304636443",
+     "borrow_apy": 0.04200111654035249,
+     "supply_apy": 0.03772451553603225,
+     "utilisation": 0.9000397843561444,
+     "rate_at_target_apr": 0.04109404535568
+    },
+    "loan_price_usd": 0.99982521,
+    "collateral_price_usd": null,
+    "warnings": [],
+    "errors": []
+   }
+  ]
+ }
+}

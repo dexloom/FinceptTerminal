@@ -48,6 +48,16 @@ class HttpClient : public QObject {
     /// an EMPTY value for either one means "send this request without it".
     using Headers = QMap<QByteArray, QByteArray>;
 
+    /// Per-request options, carried in Headers (the value is ignored) and never
+    /// sent. Every request without them behaves as before.
+    ///  - kNoRedirects: a redirect is not followed — a 3xx answer is the error
+    ///    "HTTP_<status>: …". For a server whose credential or query must not
+    ///    reach whatever address it, or something in front of it, points to.
+    ///  - kErrorTextFromMsg: the server's error sentence is in "msg" ("error"
+    ///    holds a machine code there).
+    static inline const QByteArray kNoRedirects = QByteArrayLiteral("fincept-option-no-redirects");
+    static inline const QByteArray kErrorTextFromMsg = QByteArrayLiteral("fincept-option-error-text-from-msg");
+
     /// `context` scopes callback lifetime — pass `this` from anything that can outlive its reply.
     /// nullptr is safe only for objects whose lifetime equals the app's (singletons).
     void get(const QString& url, JsonCallback callback, const QObject* context = nullptr,

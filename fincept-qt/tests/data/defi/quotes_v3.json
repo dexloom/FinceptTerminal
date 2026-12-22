@@ -1,0 +1,71 @@
+{
+ "chain": 1,
+ "block": 26685430,
+ "block_hash": "0xacfdc66755b14fd93c3f9106a160db14fd912b56b9fae2ac495b6e59882bd27a",
+ "ts": 1797936383,
+ "age_s": 15,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "protocol": "uniswap_v3",
+  "id": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+  "token_in": {
+   "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "symbol": "USDC",
+   "name": "USD Coin",
+   "decimals": 6
+  },
+  "token_out": {
+   "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+   "symbol": "WETH",
+   "name": "Wrapped Ether",
+   "decimals": 18
+  },
+  "fee_pips": 500,
+  "mid_price": 0.0006782578942464514,
+  "quotes": [
+   {
+    "amount_in": {
+     "raw": "1000000000",
+     "amount": 1000.0
+    },
+    "amount_out": {
+     "raw": "677881770478613315",
+     "amount": 0.6778817704786134
+    },
+    "fee": {
+     "raw": "500000",
+     "amount": 0.5
+    },
+    "execution_price": 0.0006778817704786134,
+    "price_impact_pct": 0.005457117077822815,
+    "sqrt_price_x96_after": "2063256845964885566563128695262902",
+    "initialized_ticks_crossed": 2,
+    "gas_estimate": "121388",
+    "error": null,
+    "error_detail": null
+   },
+   {
+    "amount_in": {
+     "raw": "100000000000",
+     "amount": 100000.0
+    },
+    "amount_out": {
+     "raw": "67420142775575331284",
+     "amount": 67.42014277557533
+    },
+    "fee": {
+     "raw": "50000000",
+     "amount": 50.0
+    },
+    "execution_price": 0.0006742014277557533,
+    "price_impact_pct": 0.5483455738142351,
+    "sqrt_price_x96_after": "2052008348412092888116970096489080",
+    "initialized_ticks_crossed": 11,
+    "gas_estimate": "356944",
+    "error": null,
+    "error_detail": null
+   }
+  ]
+ }
+}

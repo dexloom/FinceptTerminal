@@ -1,0 +1,39 @@
+{
+ "chain": 1,
+ "block": 26685519,
+ "block_hash": "0x2f6181c6c05b492581bd70fc801d20a786eb29135e65c686beaae25c63581b17",
+ "ts": 1797937451,
+ "age_s": 44,
+ "cached": true,
+ "source": "cache",
+ "data": {
+  "protocol": "aave-v3",
+  "complete_to_block": 26685519,
+  "index_block": 26685448,
+  "accounts_indexed": 92010,
+  "accounts_read": 28982,
+  "unreadable": 0,
+  "debtors": 28967,
+  "matching": 3180,
+  "borrowers": [
+   {
+    "user": "0xae9f7554b98d485de0b6ec8b8954a43f90c451a9",
+    "collateral": "0",
+    "debt": "1415908029",
+    "health_factor": "0",
+    "collateral_value": 0.0,
+    "debt_value": 14.15908029,
+    "hf": 0.0
+   },
+   {
+    "user": "0xd5e72ab342dba695a7f042a614f7635bccbb916b",
+    "collateral": "0",
+    "debt": "627649686",
+    "health_factor": "0",
+    "collateral_value": 0.0,
+    "debt_value": 6.27649686,
+    "hf": 0.0
+   }
+  ]
+ }
+}

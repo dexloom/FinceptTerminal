@@ -1,0 +1,119 @@
+{
+ "chain": 1,
+ "block": 26685429,
+ "block_hash": "0x6bcb9b96063d1c3b636eb5dfa3cb4d4762f3956bc6c49ac5eff246f9e0858368",
+ "ts": 1797936371,
+ "age_s": 17,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "token0": "0x0000000000000000000000000000000000000000",
+  "token1": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  "pools": [
+   {
+    "protocol": "uniswap_v4",
+    "id": "0x00b9edc1583bf6ef09ff3a09f6c23ecb57fd7d0bb75625717ec81eed181e22d7",
+    "token0": {
+     "address": "0x0000000000000000000000000000000000000000",
+     "symbol": "ETH",
+     "name": "Ether",
+     "decimals": 18
+    },
+    "token1": {
+     "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "symbol": "USDC",
+     "name": "USD Coin",
+     "decimals": 6
+    },
+    "fee_pips": 100,
+    "tick_spacing": 1,
+    "price": 1474.1213559544983,
+    "price_inverse": 0.0006783702006355486,
+    "sqrt_price_x96": "3041908894367572721401856",
+    "tick": -203363,
+    "liquidity": "12160410926937170",
+    "balance0": null,
+    "balance1": null,
+    "reserve0": null,
+    "reserve1": null,
+    "lp_total_supply": null,
+    "protocol_fee": {
+     "share_denominator0": null,
+     "share_denominator1": null,
+     "accrued0": null,
+     "accrued1": null
+    },
+    "v4": {
+     "pool_manager": "0x000000000004444c5dc75cb358380d2e3de08a90",
+     "pool_key": {
+      "currency0": "0x0000000000000000000000000000000000000000",
+      "currency1": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "fee": 100,
+      "tick_spacing": 1,
+      "hooks": "0x0000000000000000000000000000000000000000"
+     },
+     "dynamic_fee": false,
+     "hook": null,
+     "lp_fee_pips": 100,
+     "protocol_fee_zero_for_one_pips": 25,
+     "protocol_fee_one_for_zero_pips": 25,
+     "warnings": []
+    }
+   },
+   {
+    "protocol": "uniswap_v4",
+    "id": "0x61d96d67bba781f401b4dfcc3d677979247b52158b1f51de3d95aa410e3fe8fe",
+    "token0": {
+     "address": "0x0000000000000000000000000000000000000000",
+     "symbol": "ETH",
+     "name": "Ether",
+     "decimals": 18
+    },
+    "token1": {
+     "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "symbol": "USDC",
+     "name": "USD Coin",
+     "decimals": 6
+    },
+    "fee_pips": 200,
+    "tick_spacing": 4,
+    "price": 1834.6781759961896,
+    "price_inverse": 0.0005450547202683229,
+    "sqrt_price_x96": "3393591248577493389133110",
+    "tick": -201175,
+    "liquidity": "0",
+    "balance0": null,
+    "balance1": null,
+    "reserve0": null,
+    "reserve1": null,
+    "lp_total_supply": null,
+    "protocol_fee": {
+     "share_denominator0": null,
+     "share_denominator1": null,
+     "accrued0": null,
+     "accrued1": null
+    },
+    "v4": {
+     "pool_manager": "0x000000000004444c5dc75cb358380d2e3de08a90",
+     "pool_key": {
+      "currency0": "0x0000000000000000000000000000000000000000",
+      "currency1": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "fee": 200,
+      "tick_spacing": 4,
+      "hooks": "0x0000000000000000000000000000000000000000"
+     },
+     "dynamic_fee": false,
+     "hook": null,
+     "lp_fee_pips": 200,
+     "protocol_fee_zero_for_one_pips": 52,
+     "protocol_fee_one_for_zero_pips": 52,
+     "warnings": []
+    }
+   }
+  ],
+  "v4": {
+   "complete": false,
+   "note": "only v4 pools without a hook at common fee tiers were looked for: others may exist"
+  }
+ }
+}

@@ -82,7 +82,7 @@ static QString docs_screen_target(const QString& topic) {
         "data_sources",  "asia_markets",    "trade_viz",     "geopolitics",     "maritime",
         "polymarket",    "alt_investments", "relationship_map", "report_builder", "node_editor",
         "code_editor",   "excel",           "notes",         "mcp_servers",     "data_mapping",
-        "file_manager",  "settings",      "profile",       "agent_workbench",
+        "file_manager",  "settings",      "profile",       "agent_workbench", "defi",
     };
     // Paper trading is a mode of the crypto terminal, not a screen of its own.
     if (topic == QLatin1String("paper_trading"))
@@ -286,6 +286,7 @@ void DocsScreen::build_sidebar() {
     auto* trading = add_category(tr("TRADING"));
     add_item(trading, tr("Crypto Trading"), "crypto_trading");
     add_item(trading, tr("Crypto Center"), "crypto_center");
+    add_item(trading, tr("DeFi"), "defi");
     add_item(trading, tr("Equity Trading"), "equity_trading");
     add_item(trading, tr("F&O"), "fno");
     add_item(trading, tr("Paper Trading"), "paper_trading");
@@ -386,6 +387,7 @@ void DocsScreen::build_content_pages() {
     // Trading
     add("crypto_trading", &DocsScreen::page_crypto_trading);
     add("crypto_center", &DocsScreen::page_crypto_center);
+    add("defi", &DocsScreen::page_defi);
     add("equity_trading", &DocsScreen::page_equity_trading);
     add("fno", &DocsScreen::page_fno);
     add("paper_trading", &DocsScreen::page_paper_trading);
@@ -979,6 +981,7 @@ const DocsLinkRow kDocsLinkRows[] = {
     {"agent_workbench", QT_TRANSLATE_NOOP("fincept::screens::DocsScreen", "Guide: Agent Config › Runs"),
      "agent workbench, claude code, codex, runs"},
     {"dbnomics", QT_TRANSLATE_NOOP("fincept::screens::DocsScreen", "Guide: DBnomics"), "economic series"},
+    {"defi", QT_TRANSLATE_NOOP("fincept::screens::DocsScreen", "Guide: DeFi"), "uniswap, curve, aave, morpho"},
     {"economics", QT_TRANSLATE_NOOP("fincept::screens::DocsScreen", "Guide: Economics"), "macro, fred, world bank"},
     {"akshare", QT_TRANSLATE_NOOP("fincept::screens::DocsScreen", "Guide: AkShare Data"), "china data"},
     {"gov_data", QT_TRANSLATE_NOOP("fincept::screens::DocsScreen", "Guide: Government Data"),

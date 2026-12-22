@@ -1,0 +1,85 @@
+{
+ "chain": 1,
+ "block": 26685482,
+ "block_hash": "0xb72f284ff0b2a07fc728e92ec2cdca251a9e6d7a863a5d3e405d58ba34fe2c80",
+ "ts": 1797937007,
+ "age_s": 18,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "protocol": "curve",
+  "id": "0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7",
+  "token_in": {
+   "index": 1,
+   "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "symbol": "USDC",
+   "name": "USD Coin",
+   "decimals": 6,
+   "native": false
+  },
+  "token_out": {
+   "index": 2,
+   "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "symbol": "USDT",
+   "name": "Tether USD",
+   "decimals": 6,
+   "native": false
+  },
+  "underlying": false,
+  "fee": {
+   "raw": "1500000",
+   "pct": 0.015,
+   "dynamic": false
+  },
+  "reference": {
+   "amount_in": {
+    "raw": "2422935227",
+    "amount": 2422.935227
+   },
+   "amount_out": {
+    "raw": "2424969751",
+    "amount": 2424.969751
+   }
+  },
+  "reference_price": 1.0008396939288051,
+  "mid_price": 1.000989842405166,
+  "quotes": [
+   {
+    "amount_in": {
+     "raw": "1000000000",
+     "amount": 1000.0
+    },
+    "amount_out": {
+     "raw": "1000839756",
+     "amount": 1000.839756
+    },
+    "fee": {
+     "raw": "150148",
+     "amount": 0.150148
+    },
+    "execution_price": 1.000839756,
+    "price_impact_pct": -6.201911784131653e-06,
+    "error": null,
+    "error_detail": null
+   },
+   {
+    "amount_in": {
+     "raw": "1000000000000",
+     "amount": 1000000.0
+    },
+    "amount_out": {
+     "raw": "1000798206654",
+     "amount": 1000798.206654
+    },
+    "fee": {
+     "raw": "150142252",
+     "amount": 150.142252
+    },
+    "execution_price": 1.000798206654,
+    "price_impact_pct": 0.004145246741993347,
+    "error": null,
+    "error_detail": null
+   }
+  ]
+ }
+}

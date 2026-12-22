@@ -1,0 +1,223 @@
+{
+ "chain": 1,
+ "block": 26685484,
+ "block_hash": "0x699d94803d4361dcbfa9a329db4fcd8dd02f69a918b1cabe2578088386287cf7",
+ "ts": 1797937031,
+ "age_s": 10,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "protocol": "uniswap_v3",
+  "id": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+  "token0": {
+   "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "symbol": "USDC",
+   "name": "USD Coin",
+   "decimals": 6
+  },
+  "token1": {
+   "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+   "symbol": "WETH",
+   "name": "Wrapped Ether",
+   "decimals": 18
+  },
+  "fee_pips": 500,
+  "model": "ticks",
+  "tick": 203347,
+  "sqrt_price_x96": "2062049465271544580555090323597748",
+  "liquidity": "475911985310712098",
+  "price": 0.000677390327012874,
+  "price_inverse": 1476.2537345488176,
+  "range": {
+   "pct": 20.0,
+   "tick_lower": 201116,
+   "tick_upper": 205170,
+   "price_lower": 0.0005419013257550244,
+   "price_upper": 0.0008127825929282083
+  },
+  "initialized_ticks": 363,
+  "segments": [
+   {
+    "tick_lower": 201116,
+    "tick_upper": 201120,
+    "price_lower": 0.0005419013257550244,
+    "price_upper": 0.0005421181188015736,
+    "liquidity": "3367344673591052097",
+    "amount0": {
+     "raw": "0",
+     "amount": 0.0
+    },
+    "amount1": {
+     "raw": "15678315102474524703",
+     "amount": 15.678315102474524
+    }
+   },
+   {
+    "tick_lower": 201120,
+    "tick_upper": 201130,
+    "price_lower": 0.0005421181188015736,
+    "price_upper": 0.0005426604809385942,
+    "liquidity": "3367386641995955778",
+    "amount0": {
+     "raw": "0",
+     "amount": 0.0
+    },
+    "amount1": {
+     "raw": "39209997021789643369",
+     "amount": 39.20999702178964
+    }
+   }
+  ],
+  "total0": {
+   "raw": "1415507455666",
+   "amount": 1415507.455666
+  },
+  "total1": {
+   "raw": "4483418647645110077037",
+   "amount": 4483.41864764511
+  },
+  "bins": [
+   {
+    "tick_lower": 201116,
+    "tick_upper": 201217,
+    "price_lower": 0.0005419013257550244,
+    "price_upper": 0.0005474019856916392,
+    "amount0": {
+     "raw": "0",
+     "amount": 0.0
+    },
+    "amount1": {
+     "raw": "397054079095622334852",
+     "amount": 397.05407909562234
+    }
+   },
+   {
+    "tick_lower": 201217,
+    "tick_upper": 201318,
+    "price_lower": 0.0005474019856916392,
+    "price_upper": 0.0005529584809958758,
+    "amount0": {
+     "raw": "0",
+     "amount": 0.0
+    },
+    "amount1": {
+     "raw": "401045341777761980451",
+     "amount": 401.045341777762
+    }
+   },
+   {
+    "tick_lower": 201318,
+    "tick_upper": 201420,
+    "price_lower": 0.0005529584809958758,
+    "price_upper": 0.0005586272355718043,
+    "amount0": {
+     "raw": "0",
+     "amount": 0.0
+    },
+    "amount1": {
+     "raw": "414046157479691530243",
+     "amount": 414.04615747969154
+    }
+   },
+   {
+    "tick_lower": 204865,
+    "tick_upper": 204967,
+    "price_lower": 0.0007883681571937386,
+    "price_upper": 0.0007964502569393824,
+    "amount0": {
+     "raw": "50777337660",
+     "amount": 50777.33766
+    },
+    "amount1": {
+     "raw": "0",
+     "amount": 0.0
+    }
+   },
+   {
+    "tick_lower": 204967,
+    "tick_upper": 205068,
+    "price_lower": 0.0007964502569393824,
+    "price_upper": 0.000804534758326695,
+    "amount0": {
+     "raw": "49653684627",
+     "amount": 49653.684627
+    },
+    "amount1": {
+     "raw": "0",
+     "amount": 0.0
+    }
+   },
+   {
+    "tick_lower": 205068,
+    "tick_upper": 205170,
+    "price_lower": 0.000804534758326695,
+    "price_upper": 0.0008127825929282083,
+    "amount0": {
+     "raw": "49684396946",
+     "amount": 49684.396946
+    },
+    "amount1": {
+     "raw": "0",
+     "amount": 0.0
+    }
+   }
+  ],
+  "depth": [
+   {
+    "pct": 2,
+    "amount0": {
+     "raw": "176437411404",
+     "amount": 176437.411404
+    },
+    "amount1": {
+     "raw": "131056262158545160041",
+     "amount": 131.05626215854517
+    }
+   },
+   {
+    "pct": 5,
+    "amount0": {
+     "raw": "420451646354",
+     "amount": 420451.646354
+    },
+    "amount1": {
+     "raw": "376653035331850179571",
+     "amount": 376.6530353318502
+    }
+   }
+  ],
+  "balance0": {
+   "balance": {
+    "raw": "8547138491503",
+    "amount": 8547138.491503
+   },
+   "in_range": {
+    "raw": "1415507455666",
+    "amount": 1415507.455666
+   },
+   "protocol_fees": {
+    "raw": "5836507",
+    "amount": 5.836507
+   },
+   "outside_segments_raw": "7131625199330",
+   "unattributed_raw": null
+  },
+  "balance1": {
+   "balance": {
+    "raw": "31502357378873722510391",
+    "amount": 31502.357378873723
+   },
+   "in_range": {
+    "raw": "4483418647645110077037",
+    "amount": 4483.41864764511
+   },
+   "protocol_fees": {
+    "raw": "5066751305138437",
+    "amount": 0.005066751305138437
+   },
+   "outside_segments_raw": "27018933664477307294917",
+   "unattributed_raw": null
+  },
+  "catchup_from": null
+ }
+}
