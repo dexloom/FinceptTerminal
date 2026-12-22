@@ -1,0 +1,264 @@
+{
+ "chain": 1,
+ "block": 26685482,
+ "block_hash": "0xb72f284ff0b2a07fc728e92ec2cdca251a9e6d7a863a5d3e405d58ba34fe2c80",
+ "ts": 1797937007,
+ "age_s": 21,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "token0": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  "token1": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+  "pools": [
+   {
+    "balance0": {
+     "amount": 7885859.393638,
+     "raw": "7885859393638"
+    },
+    "balance1": {
+     "amount": 5339.666369845679,
+     "raw": "5339666369845678396834"
+    },
+    "fee_pips": 3000,
+    "id": "0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc",
+    "liquidity": null,
+    "lp_total_supply": "70516893794867253",
+    "price": 0.0006771191449537523,
+    "price_inverse": 1476.8449651032988,
+    "protocol": "uniswap_v2",
+    "protocol_fee": {
+     "accrued0": null,
+     "accrued1": null,
+     "share_denominator0": 6,
+     "share_denominator1": 6
+    },
+    "reserve0": {
+     "amount": 7885859.393638,
+     "raw": "7885859393638"
+    },
+    "reserve1": {
+     "amount": 5339.666369845679,
+     "raw": "5339666369845678396834"
+    },
+    "sqrt_price_x96": null,
+    "tick": null,
+    "tick_spacing": null,
+    "token0": {
+     "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "decimals": 6,
+     "name": "USD Coin",
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+     "decimals": 18,
+     "name": "Wrapped Ether",
+     "symbol": "WETH"
+    }
+   },
+   {
+    "balance0": {
+     "amount": 847924.129984,
+     "raw": "847924129984"
+    },
+    "balance1": {
+     "amount": 1437.2114872734442,
+     "raw": "1437211487273444071234"
+    },
+    "fee_pips": 100,
+    "id": "0xe0554a476a092703abdb3ef35c80e0d76d32939f",
+    "liquidity": "40768784491461896",
+    "lp_total_supply": null,
+    "price": 0.0006774571312221047,
+    "price_inverse": 1476.1081608160819,
+    "protocol": "uniswap_v3",
+    "protocol_fee": {
+     "accrued0": {
+      "amount": 19.173149,
+      "raw": "19173149"
+     },
+     "accrued1": {
+      "amount": 0.013549586931472448,
+      "raw": "13549586931472447"
+     },
+     "share_denominator0": 4,
+     "share_denominator1": 4
+    },
+    "reserve0": null,
+    "reserve1": null,
+    "sqrt_price_x96": "2062151142386114097567788473525135",
+    "tick": 203348,
+    "tick_spacing": 1,
+    "token0": {
+     "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "decimals": 6,
+     "name": "USD Coin",
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+     "decimals": 18,
+     "name": "Wrapped Ether",
+     "symbol": "WETH"
+    }
+   },
+   {
+    "balance0": null,
+    "balance1": null,
+    "fee_pips": 100,
+    "id": "0x55cd2060d9ad3c05fff7061604a332a29adcd0aa557efa63973f26d00553ec5f",
+    "liquidity": "0",
+    "lp_total_supply": null,
+    "price": 0.0005730546768594856,
+    "price_inverse": 1745.0341832655567,
+    "protocol": "uniswap_v4",
+    "protocol_fee": {
+     "accrued0": null,
+     "accrued1": null,
+     "share_denominator0": null,
+     "share_denominator1": null
+    },
+    "reserve0": null,
+    "reserve1": null,
+    "sqrt_price_x96": "1896608158420218071586295042922841",
+    "tick": 201675,
+    "tick_spacing": 1,
+    "token0": {
+     "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+     "decimals": 6,
+     "name": "USD Coin",
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+     "decimals": 18,
+     "name": "Wrapped Ether",
+     "symbol": "WETH"
+    },
+    "v4": {
+     "dynamic_fee": false,
+     "hook": null,
+     "lp_fee_pips": 100,
+     "pool_key": {
+      "currency0": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "currency1": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "fee": 100,
+      "hooks": "0x0000000000000000000000000000000000000000",
+      "tick_spacing": 1
+     },
+     "pool_manager": "0x000000000004444c5dc75cb358380d2e3de08a90",
+     "protocol_fee_one_for_zero_pips": 25,
+     "protocol_fee_zero_for_one_pips": 25,
+     "warnings": []
+    }
+   },
+   {
+    "a": "821254",
+    "a_precise": null,
+    "admin_fee": null,
+    "base_pool": null,
+    "coins": [
+     {
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "balance": {
+       "amount": 1169022.518811,
+       "raw": "1169022518811"
+      },
+      "decimals": 6,
+      "index": 0,
+      "name": "USD Coin",
+      "native": false,
+      "symbol": "USDC"
+     },
+     {
+      "address": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+      "balance": {
+       "amount": 25.52021234,
+       "raw": "2552021234"
+      },
+      "decimals": 8,
+      "index": 1,
+      "name": "Wrapped BTC",
+      "native": false,
+      "symbol": "WBTC"
+     },
+     {
+      "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "balance": {
+       "amount": 784.6195445371205,
+       "raw": "784619544537120535216"
+      },
+      "decimals": 18,
+      "index": 2,
+      "name": "Wrapped Ether",
+      "native": false,
+      "symbol": "WETH"
+     }
+    ],
+    "d": "3480573171601799892607137",
+    "fee": {
+     "dynamic": true,
+     "pct": 0.32866194,
+     "raw": "32866194"
+    },
+    "fee_gamma": "43116156504900",
+    "gamma": "33227107850500",
+    "id": "0x7f86bf177dd4f3494b841a37e810a34dd56c829b",
+    "index_type": "uint256",
+    "is_meta": false,
+    "lp_token": "0x7f86bf177dd4f3494b841a37e810a34dd56c829b",
+    "lp_total_supply": "2742093692637714362247",
+    "mid_fee": "26505000",
+    "name": null,
+    "offpeg_fee_multiplier": null,
+    "out_fee": "37920000",
+    "pair": {
+     "index0": 0,
+     "index1": 2,
+     "underlying": false
+    },
+    "pool_type": "cryptoswap",
+    "price_oracle": [
+     {
+      "index": 1,
+      "price": 45526.516193495205,
+      "raw": "45526516193495200505080"
+     },
+     {
+      "index": 2,
+      "price": 1472.793306917953,
+      "raw": "1472793306917953080595"
+     }
+    ],
+    "price_scale": [
+     {
+      "index": 1,
+      "price": 45438.75227515088,
+      "raw": "45438752275150883299341"
+     },
+     {
+      "index": 2,
+      "price": 1468.1697411901964,
+      "raw": "1468169741190196284925"
+     }
+    ],
+    "protocol": "curve",
+    "underlying_coins": null,
+    "via": "pool",
+    "virtual_price": {
+     "raw": "1043229041068255981",
+     "value": 1.043229041068256
+    }
+   }
+  ],
+  "errors": [],
+  "curve": {
+   "skipped": [],
+   "total": 52
+  },
+  "v4": {
+   "complete": false,
+   "note": "only v4 pools without a hook at common fee tiers were looked for: others may exist"
+  }
+ }
+}

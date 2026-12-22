@@ -420,6 +420,810 @@
    "mcp": false,
    "desc": "data.gov.uk (CKAN): publishers, datasets, resources, previews and keyword search."
   },
+  "defi_data.py": {
+   "category": "Crypto & DeFi",
+   "title": "DeFi Data Server (local)",
+   "name": "data_defi",
+   "desc": "On-chain DeFi data from your own local DeFi data server, which must be running: Uniswap and Curve pools, liquidity and swap quotes, hourly and daily history of Uniswap pools and of Aave V3 and Morpho markets, Aave V3 reserves, Morpho markets and vaults, borrowers by health factor, and wallet positions.",
+   "key_required": false,
+   "key_note": "No API key, but needs the local DeFi data server (default port 8090; FINCEPT_DEFI_URL to change, FINCEPT_DEFI_TOKEN if it asks for a bearer token - both read from the environment).",
+   "env_keys": [],
+   "commands": [
+    "chains",
+    "head",
+    "token",
+    "pools",
+    "curve_pools",
+    "pool",
+    "liquidity",
+    "quotes",
+    "aave_reserves",
+    "morpho_markets",
+    "morpho_market",
+    "morpho_vaults",
+    "morpho_vault",
+    "positions",
+    "pool_history",
+    "aave_history",
+    "morpho_history",
+    "borrowers"
+   ],
+   "args_hints": {
+    "token": "<address>",
+    "pools": "<token_a> <token_b> [protocol] [--limit=N] [--offset=N]",
+    "curve_pools": "[limit] [offset]",
+    "pool": "<pool_id>",
+    "liquidity": "<pool_id> [range_pct] [bins] [--token_in=A] [--token_out=A] [--sizes_pct=P]",
+    "quotes": "<pool_id> <token_in> <amounts> [--token_out=A]",
+    "aave_reserves": "[asset]",
+    "morpho_markets": "[limit] [offset] [--loan=A] [--collateral=A] [--listed=true|false]",
+    "morpho_market": "<market_id>",
+    "morpho_vaults": "[limit] [offset] [--asset=A]",
+    "morpho_vault": "<address>",
+    "positions": "<wallet> [protocols]",
+    "pool_history": "<pool_id> [--from=T] [--to=T] [--interval=1h|1d]",
+    "aave_history": "<asset> [--from=T] [--to=T] [--interval=1h|1d]",
+    "morpho_history": "<market_id> [--from=T] [--to=T] [--interval=1h|1d]",
+    "borrowers": "<aave-v3|morpho> [limit] [--sort=hf|debt|debt_usd] [--max_hf=X] [--min_debt=X] [--min_debt_usd=X] [--bad_debt=include|exclude] [--abandoned=include|exclude] [--market=ID] [--build=yes]"
+   },
+   "default_command": "chains",
+   "ttl_sec": 12,
+   "params": {
+    "chains": [],
+    "head": [
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "token": [
+     {
+      "name": "address",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "token address"
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "pools": [
+     {
+      "name": "token_a",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "token address; 0x000...000 is ETH (v4)"
+     },
+     {
+      "name": "token_b",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "token address"
+     },
+     {
+      "name": "protocol",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "uniswap, uniswap_v2, uniswap_v3, uniswap_v4 or curve; default all"
+     },
+     {
+      "name": "limit",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "Curve pools returned, deepest first, up to 25 (default 10); with uniswap or uniswap_v4 the v4 pools per page, up to 200 (default 20)",
+      "named": true
+     },
+     {
+      "name": "offset",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "Uniswap v4 pools to skip; other pools are on every page",
+      "named": true
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "curve_pools": [
+     {
+      "name": "limit",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "rows to return, up to 50"
+     },
+     {
+      "name": "offset",
+      "required": false,
+      "default": 0,
+      "kind": "int",
+      "help": "rows to skip"
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "pool": [
+     {
+      "name": "pool_id",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "pool address, or a 64-hex Uniswap v4 pool id"
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "liquidity": [
+     {
+      "name": "pool_id",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "pool address, or a 64-hex Uniswap v4 pool id"
+     },
+     {
+      "name": "range_pct",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "0.01..99.99 or full; default 20"
+     },
+     {
+      "name": "bins",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "0..1000; 0 lists the raw tick segments"
+     },
+     {
+      "name": "token_in",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "Curve only: address of the token sold",
+      "named": true
+     },
+     {
+      "name": "token_out",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "Curve only: address of the token bought",
+      "named": true
+     },
+     {
+      "name": "sizes_pct",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "Curve only: comma-separated percentages of the pool's token_in balance",
+      "named": true
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "quotes": [
+     {
+      "name": "pool_id",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "pool address, or a 64-hex Uniswap v4 pool id"
+     },
+     {
+      "name": "token_in",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "address of the token sold"
+     },
+     {
+      "name": "amounts",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "comma-separated integers in the token's smallest unit (1 USDC = 1000000)"
+     },
+     {
+      "name": "token_out",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "address of the token bought; needed for a Curve pool with more than 2 coins",
+      "named": true
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "aave_reserves": [
+     {
+      "name": "asset",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "asset address; default every reserve"
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "morpho_markets": [
+     {
+      "name": "limit",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "rows to return; default 50 markets, 20 vaults"
+     },
+     {
+      "name": "offset",
+      "required": false,
+      "default": 0,
+      "kind": "int",
+      "help": "rows to skip"
+     },
+     {
+      "name": "loan",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "loan token address",
+      "named": true
+     },
+     {
+      "name": "collateral",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "collateral token address",
+      "named": true
+     },
+     {
+      "name": "listed",
+      "required": false,
+      "default": "true",
+      "kind": "enum",
+      "help": "default true",
+      "choices": [
+       "true",
+       "false"
+      ],
+      "named": true
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "morpho_market": [
+     {
+      "name": "market_id",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "64-hex market id"
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "morpho_vaults": [
+     {
+      "name": "limit",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "rows to return; default 50 markets, 20 vaults"
+     },
+     {
+      "name": "offset",
+      "required": false,
+      "default": 0,
+      "kind": "int",
+      "help": "rows to skip"
+     },
+     {
+      "name": "asset",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "asset token address",
+      "named": true
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "morpho_vault": [
+     {
+      "name": "address",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "vault address"
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "positions": [
+     {
+      "name": "wallet",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "wallet address"
+     },
+     {
+      "name": "protocols",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "aave-v3, morpho or both, comma-separated"
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "pool_history": [
+     {
+      "name": "pool_id",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "Uniswap pool address, or a 64-hex v4 pool id; Curve has no history"
+     },
+     {
+      "name": "from",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "start: unix seconds or ISO date (UTC); default 7 days before the end",
+      "named": true
+     },
+     {
+      "name": "to",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "end: unix seconds or ISO date (UTC); default now",
+      "named": true
+     },
+     {
+      "name": "interval",
+      "required": false,
+      "default": "",
+      "kind": "enum",
+      "choices": [
+       "1h",
+       "1d"
+      ],
+      "help": "point length; default 1h (at most 31 days), 1d at most 92 days",
+      "named": true
+     },
+     {
+      "name": "wait",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "seconds to wait for a server job, 0..90; default 60",
+      "named": true
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     }
+    ],
+    "aave_history": [
+     {
+      "name": "asset",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "reserve asset address"
+     },
+     {
+      "name": "from",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "start: unix seconds or ISO date (UTC); default 7 days before the end",
+      "named": true
+     },
+     {
+      "name": "to",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "end: unix seconds or ISO date (UTC); default now",
+      "named": true
+     },
+     {
+      "name": "interval",
+      "required": false,
+      "default": "",
+      "kind": "enum",
+      "choices": [
+       "1h",
+       "1d"
+      ],
+      "help": "point length; default 1h (at most 31 days), 1d at most 92 days",
+      "named": true
+     },
+     {
+      "name": "wait",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "seconds to wait for a server job, 0..90; default 60",
+      "named": true
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     }
+    ],
+    "morpho_history": [
+     {
+      "name": "market_id",
+      "required": true,
+      "default": null,
+      "kind": "string",
+      "help": "64-hex market id"
+     },
+     {
+      "name": "from",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "start: unix seconds or ISO date (UTC); default 7 days before the end",
+      "named": true
+     },
+     {
+      "name": "to",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "end: unix seconds or ISO date (UTC); default now",
+      "named": true
+     },
+     {
+      "name": "interval",
+      "required": false,
+      "default": "",
+      "kind": "enum",
+      "choices": [
+       "1h",
+       "1d"
+      ],
+      "help": "point length; default 1h (at most 31 days), 1d at most 92 days",
+      "named": true
+     },
+     {
+      "name": "wait",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "seconds to wait for a server job, 0..90; default 60",
+      "named": true
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     }
+    ],
+    "borrowers": [
+     {
+      "name": "protocol",
+      "required": true,
+      "default": null,
+      "kind": "enum",
+      "choices": [
+       "aave-v3",
+       "morpho"
+      ],
+      "help": "lending protocol"
+     },
+     {
+      "name": "limit",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "rows to return, 1..10000; default 100"
+     },
+     {
+      "name": "sort",
+      "required": false,
+      "default": "",
+      "kind": "enum",
+      "choices": [
+       "hf",
+       "debt",
+       "debt_usd"
+      ],
+      "help": "default hf; Morpho: debt needs market, debt_usd compares all markets",
+      "named": true
+     },
+     {
+      "name": "max_hf",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "only health factors up to this",
+      "named": true
+     },
+     {
+      "name": "min_debt",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "least debt listed, USD (Aave) or loan token (Morpho, needs market); 0 lists all",
+      "named": true
+     },
+     {
+      "name": "bad_debt",
+      "required": false,
+      "default": "",
+      "kind": "enum",
+      "choices": [
+       "include",
+       "exclude"
+      ],
+      "help": "debts their collateral does not cover; default include",
+      "named": true
+     },
+     {
+      "name": "min_debt_usd",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "Morpho only: least debt in USD; debts without a price are left out",
+      "named": true
+     },
+     {
+      "name": "abandoned",
+      "required": false,
+      "default": "",
+      "kind": "enum",
+      "choices": [
+       "include",
+       "exclude"
+      ],
+      "help": "Morpho only: debts in abandoned markets; left out by default with debt_usd or min_debt_usd",
+      "named": true
+     },
+     {
+      "name": "market",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "Morpho only: 64-hex market id",
+      "named": true
+     },
+     {
+      "name": "build",
+      "required": false,
+      "default": "no",
+      "kind": "enum",
+      "choices": [
+       "no",
+       "yes"
+      ],
+      "help": "yes allows the long first build of the server's borrower index",
+      "named": true
+     },
+     {
+      "name": "wait",
+      "required": false,
+      "default": "",
+      "kind": "int",
+      "help": "seconds to wait for a server job, 0..90; default 60",
+      "named": true
+     },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     }
+    ]
+   },
+   "sample": {
+    "command": "chains",
+    "args": []
+   }
+  },
   "defillama_data.py": {
    "category": "Crypto & DeFi",
    "ttl_sec": 300

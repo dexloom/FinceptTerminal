@@ -802,6 +802,7 @@ QMenu* ToolBar::build_navigate_menu() {
 
     auto* crypto = add_sub(tr("Crypto"));
     nav(crypto, tr("Crypto Center"), "crypto_center");
+    nav(crypto, tr("DeFi"), "defi");
 
     auto* res = add_sub(tr("Research & Intelligence"));
     nav(res, tr("Equity Research"), "equity_research");

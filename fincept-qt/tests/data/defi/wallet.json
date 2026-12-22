@@ -1,0 +1,138 @@
+{
+ "chain": 1,
+ "block": 26685429,
+ "block_hash": "0x6bcb9b96063d1c3b636eb5dfa3cb4d4762f3956bc6c49ac5eff246f9e0858368",
+ "ts": 1797936371,
+ "age_s": 17,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "protocols": [
+   {
+    "data": {
+     "account": {
+      "available_borrows": {
+       "base": "0",
+       "usd": 0.0
+      },
+      "current_liquidation_threshold_bps": "0",
+      "health_factor": null,
+      "ltv_bps": "0",
+      "total_collateral": {
+       "base": "0",
+       "usd": 0.0
+      },
+      "total_debt": {
+       "base": "0",
+       "usd": 0.0
+      }
+     },
+     "base_currency": "0x0000000000000000000000000000000000000000",
+     "base_unit": "100000000",
+     "emode": null,
+     "health_factor_check": {
+      "difference_wei": null,
+      "matches": true,
+      "note": null,
+      "recomputed": null
+     },
+     "market": {
+      "addresses_provider": "0x2f39d218133afab8f2b819b1066c7e434ad94e9e",
+      "data_provider": "0x0a16f2fcc0d44fae41cc54e079281d84a363becd",
+      "oracle": "0x54586be62e3c3580375ae3723c145253060ca0c2",
+      "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2"
+     },
+     "reserves": []
+    },
+    "error": null,
+    "protocol": "aave-v3"
+   },
+   {
+    "data": {
+     "markets": [
+      {
+       "borrow_shares": "32131335256430530348",
+       "borrowed": {
+        "raw": "35960427022696",
+        "usd": 35951941.44073146,
+        "value": 35960427.022696
+       },
+       "collateral": {
+        "raw": "163804000010",
+        "usd": 74796723.03776623,
+        "value": 1638.0400001
+       },
+       "collateral_token": {
+        "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+        "decimals": 8,
+        "symbol": "cbBTC"
+       },
+       "collateral_value": {
+        "raw": "74811671356595",
+        "usd": 74794018.04650497,
+        "value": 74811671.356595
+       },
+       "errors": [],
+       "health_factor": "1789134409501444614",
+       "health_factor_value": 1.7891344095014443,
+       "healthy": true,
+       "liquidation_price": {
+        "raw": "255271238943116698069453938971609121941",
+        "value": 25527.12389431167
+       },
+       "listed": true,
+       "lltv": 0.86,
+       "loan_token": {
+        "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "decimals": 6,
+        "symbol": "USDC"
+       },
+       "ltv": 0.4806793695503492,
+       "market_id": "0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64",
+       "max_borrow": {
+        "raw": "64338037366671",
+        "usd": 64322855.51999359,
+        "value": 64338037.366671
+       },
+       "oracle_price": {
+        "raw": "456714557349200000000000000000000000000",
+        "value": 45671.45573492
+       },
+       "supplied": {
+        "raw": "0",
+        "usd": 0.0,
+        "value": 0.0
+       },
+       "supply_shares": "0",
+       "user": "0xbcd16d361adf5e7e0dc0010756b49666b4f38ee0",
+       "warnings": []
+      }
+     ],
+     "searched": {
+      "markets": {
+       "count": 365,
+       "fetched_at": 1797936380,
+       "not_found": [],
+       "note": null,
+       "set": "listed",
+       "stale": false
+      },
+      "vaults": {
+       "count": 170,
+       "fetched_at": 1797936388,
+       "not_found": [],
+       "note": null,
+       "set": "listed",
+       "stale": false
+      }
+     },
+     "user": "0xbcd16d361adf5e7e0dc0010756b49666b4f38ee0",
+     "vaults": []
+    },
+    "error": null,
+    "protocol": "morpho"
+   }
+  ],
+  "wallet": "0xbcd16d361adf5e7e0dc0010756b49666b4f38ee0"
+ }
+}

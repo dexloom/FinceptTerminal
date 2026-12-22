@@ -1,0 +1,42 @@
+{
+ "chain": 1,
+ "block": 26685531,
+ "block_hash": "0xc5084951ac491d80560ddaf261df8e10c7d95a6507ef22e58cb2d89f31e195a5",
+ "ts": 1797937595,
+ "age_s": 189,
+ "cached": true,
+ "source": "cache",
+ "data": {
+  "protocol": "morpho",
+  "complete_to_block": 26685531,
+  "index_block": 26685448,
+  "accounts_indexed": 47283,
+  "accounts_read": 11013,
+  "unreadable": 114,
+  "unreadable_error": "market 0x03157b7411956c938c497a28d3d2efdc2761a6f659a0397b29285766f7b9bc0c: oracle price() failed: execution reverted: call in multicall failed; no usable oracle price: health factor unknown",
+  "debtors": 10895,
+  "matching": 3422,
+  "borrowers": [
+   {
+    "user": "0x3ff4a4e441dbc556d0e9b5e81d7b1c28365779ed",
+    "market": "0x8ebcaf72c7cd75e8c621ec77ec343b3152c48908c4a6e217da82fe6af23c1928",
+    "collateral": "1",
+    "debt": "1986907444412810761552335",
+    "health_factor": "0",
+    "collateral_value": 1e-18,
+    "debt_value": 1986907.4444128107,
+    "hf": 0.0
+   },
+   {
+    "user": "0xce36f8f0ea39e1674b02cac200013669de461af4",
+    "market": "0xe37784e5ff9c2795395c5a41a0cb7ae1da4a93d67bfdd8654b9ff86b3065941c",
+    "collateral": "27",
+    "debt": "937288748023628221889",
+    "health_factor": "0",
+    "collateral_value": 2.7e-17,
+    "debt_value": 937.2887480236282,
+    "hf": 0.0
+   }
+  ]
+ }
+}

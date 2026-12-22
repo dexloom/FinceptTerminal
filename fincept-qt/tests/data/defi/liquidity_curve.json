@@ -1,0 +1,280 @@
+{
+ "chain": 1,
+ "block": 26685482,
+ "block_hash": "0xb72f284ff0b2a07fc728e92ec2cdca251a9e6d7a863a5d3e405d58ba34fe2c80",
+ "ts": 1797937007,
+ "age_s": 17,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "protocol": "curve",
+  "model": "curve_composition",
+  "id": "0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7",
+  "pool_type": "stableswap",
+  "composition": [
+   {
+    "index": 0,
+    "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+    "symbol": "DAI",
+    "name": "Dai Stablecoin",
+    "decimals": 18,
+    "native": false,
+    "balance": {
+     "raw": "25194061045910368342532265",
+     "amount": 25194061.04591037
+    },
+    "value": 25194061.04591037,
+    "valuation": "assumed_peg",
+    "share_pct": 15.611533444929288,
+    "deviation_pct": -17.72179988840405
+   },
+   {
+    "index": 1,
+    "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "symbol": "USDC",
+    "name": "USD Coin",
+    "decimals": 6,
+    "native": false,
+    "balance": {
+     "raw": "24229352271486",
+     "amount": 24229352.271486
+    },
+    "value": 24229352.271486,
+    "valuation": "assumed_peg",
+    "share_pct": 15.013750369421997,
+    "deviation_pct": -18.319582963911337
+   },
+   {
+    "index": 2,
+    "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+    "symbol": "USDT",
+    "name": "Tether USD",
+    "decimals": 6,
+    "native": false,
+    "balance": {
+     "raw": "111957665196025",
+     "amount": 111957665.196025
+    },
+    "value": 111957665.196025,
+    "valuation": "assumed_peg",
+    "share_pct": 69.37471618564872,
+    "deviation_pct": 36.04138285231539
+   }
+  ],
+  "value_unit": "peg",
+  "total_value": 161381078.51342136,
+  "balanced_share_pct": 33.333333333333336,
+  "imbalance_pct": 36.04138285231539,
+  "slippage": {
+   "sizes_pct": [
+    0.01,
+    0.1,
+    0.5,
+    1.0,
+    2.0,
+    5.0,
+    10.0,
+    25.0,
+    50.0
+   ],
+   "token_in": {
+    "index": 0,
+    "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+    "symbol": "DAI",
+    "name": "Dai Stablecoin",
+    "decimals": 18,
+    "native": false
+   },
+   "token_out": {
+    "index": 1,
+    "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "symbol": "USDC",
+    "name": "USD Coin",
+    "decimals": 6,
+    "native": false
+   },
+   "underlying": false,
+   "fee": {
+    "raw": "1500000",
+    "pct": 0.015,
+    "dynamic": false
+   },
+   "reference": {
+    "amount_in": {
+     "raw": "2519406104591036834253",
+     "amount": 2519.4061045910366
+    },
+    "amount_out": {
+     "raw": "2518906137",
+     "amount": 2518.906137
+    }
+   },
+   "reference_price": 0.9998015533938235,
+   "mid_price": 0.9999515461257423,
+   "quotes": [
+    {
+     "amount_in": {
+      "raw": "2519406104591036834253",
+      "amount": 2519.4061045910366
+     },
+     "amount_out": {
+      "raw": "2518906137",
+      "amount": 2518.906137
+     },
+     "fee": {
+      "raw": "377892",
+      "amount": 0.377892
+     },
+     "execution_price": 0.9998015533938235,
+     "price_impact_pct": 0.0,
+     "error": null,
+     "error_detail": null
+    },
+    {
+     "amount_in": {
+      "raw": "25194061045910368342532",
+      "amount": 25194.06104591037
+     },
+     "amount_out": {
+      "raw": "25189032711",
+      "amount": 25189.032711
+     },
+     "fee": {
+      "raw": "3778921",
+      "amount": 3.778921
+     },
+     "execution_price": 0.9998004158638336,
+     "price_impact_pct": 0.00011377557735947619,
+     "error": null,
+     "error_detail": null
+    },
+    {
+     "amount_in": {
+      "raw": "125970305229551841712661",
+      "amount": 125970.30522955184
+     },
+     "amount_out": {
+      "raw": "125944526440",
+      "amount": 125944.52644
+     },
+     "fee": {
+      "raw": "18894513",
+      "amount": 18.894513
+     },
+     "execution_price": 0.999795358203627,
+     "price_impact_pct": 0.000619641985499797,
+     "error": null,
+     "error_detail": null
+    },
+    {
+     "amount_in": {
+      "raw": "251940610459103683425322",
+      "amount": 251940.6104591037
+     },
+     "amount_out": {
+      "raw": "251887458742",
+      "amount": 251887.458742
+     },
+     "fee": {
+      "raw": "37788787",
+      "amount": 37.788787
+     },
+     "execution_price": 0.999789030767978,
+     "price_impact_pct": 0.0012525111411254564,
+     "error": null,
+     "error_detail": null
+    },
+    {
+     "amount_in": {
+      "raw": "503881220918207366850645",
+      "amount": 503881.2209182074
+     },
+     "amount_out": {
+      "raw": "503768529981",
+      "amount": 503768.529981
+     },
+     "fee": {
+      "raw": "75576615",
+      "amount": 75.576615
+     },
+     "execution_price": 0.999776354163384,
+     "price_impact_pct": 0.0025204232133813065,
+     "error": null,
+     "error_detail": null
+    },
+    {
+     "amount_in": {
+      "raw": "1259703052295518417126613",
+      "amount": 1259703.0522955183
+     },
+     "amount_out": {
+      "raw": "1259373108896",
+      "amount": 1259373.108896
+     },
+     "fee": {
+      "raw": "188934306",
+      "amount": 188.934306
+     },
+     "execution_price": 0.9997380784313278,
+     "price_impact_pct": 0.006348756138674361,
+     "error": null,
+     "error_detail": null
+    },
+    {
+     "amount_in": {
+      "raw": "2519406104591036834253226",
+      "amount": 2519406.1045910367
+     },
+     "amount_out": {
+      "raw": "2518582186677",
+      "amount": 2518582.186677
+     },
+     "fee": {
+      "raw": "377844004",
+      "amount": 377.844004
+     },
+     "execution_price": 0.9996729713750652,
+     "price_impact_pct": 0.012860754048815703,
+     "error": null,
+     "error_detail": null
+    },
+    {
+     "amount_in": {
+      "raw": "6298515261477592085633066",
+      "amount": 6298515.261477592
+     },
+     "amount_out": {
+      "raw": "6295094888783",
+      "amount": 6295094.888783
+     },
+     "fee": {
+      "raw": "944405894",
+      "amount": 944.405894
+     },
+     "execution_price": 0.999456955718515,
+     "price_impact_pct": 0.03446660731208917,
+     "error": null,
+     "error_detail": null
+    },
+    {
+     "amount_in": {
+      "raw": "12597030522955184171266132",
+      "amount": 12597030.522955185
+     },
+     "amount_out": {
+      "raw": "12583286926621",
+      "amount": 12583286.926621
+     },
+     "fee": {
+      "raw": "1887776205",
+      "amount": 1887.776205
+     },
+     "execution_price": 0.9989089812627555,
+     "price_impact_pct": 0.08927492941355197,
+     "error": null,
+     "error_detail": null
+    }
+   ]
+  }
+ }
+}

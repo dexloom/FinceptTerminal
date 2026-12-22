@@ -41,6 +41,7 @@
 #include "screens/data_mapping/DataMappingScreen.h"
 #include "screens/data_sources/DataSourcesScreen.h"
 #include "screens/dbnomics/DBnomicsScreen.h"
+#include "screens/defi/DefiScreen.h"
 #include "screens/derivatives/DerivativesScreen.h"
 #include "screens/docs/DocsScreen.h"
 #include "screens/economics/EconomicsScreen.h"
@@ -260,6 +261,7 @@ void WindowFrame::setup_dock_screens() {
     dock_router_->register_factory("quantlib", [](QWidget* parent) { return new screens::QuantLibScreen(parent); });
     dock_router_->register_factory("economics", [](QWidget* parent) { return new screens::EconomicsScreen(parent); });
     dock_router_->register_factory("crypto_center", [](QWidget* parent) { return new screens::CryptoCenterScreen(parent); });
+    dock_router_->register_factory("defi", [](QWidget* parent) { return new screens::DefiScreen(parent); });
     dock_router_->register_factory("gov_data", [](QWidget* parent) { return new screens::GovDataScreen(parent); });
     dock_router_->register_factory("dbnomics", [](QWidget* parent) { return new screens::DBnomicsScreen(parent); });
     dock_router_->register_factory("akshare", [](QWidget* parent) { return new screens::AkShareScreen(parent); });

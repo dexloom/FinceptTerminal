@@ -112,6 +112,7 @@ class DocsScreen : public QWidget, public ISectionLinked {
 
     // Data Sources
     QWidget* page_dbnomics();
+    QWidget* page_defi();
     QWidget* page_economics();
     QWidget* page_akshare();
     QWidget* page_gov_data();

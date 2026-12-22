@@ -1228,3 +1228,74 @@ add_custom_target(fincept_unit_tests DEPENDS ${_fincept_test_targets})
 set_target_properties(fincept_unit_tests PROPERTIES FOLDER "tests")
 list(JOIN _fincept_test_targets ", " _fincept_test_list)
 message(STATUS "Fincept tests (target fincept_unit_tests): ${_fincept_test_list}")
+
+# src/services/defi/DefiDecode.{h,cpp} — pure (Qt Core): the DeFi data server's answers on
+# trimmed real samples (tests/data/defi), the price direction and the exact amount conversion.
+fincept_add_test(tst_defi_decode
+    tst_defi_decode.cpp
+    "${PROJECT_SOURCE_DIR}/src/services/defi/DefiDecode.cpp")
+target_compile_definitions(tst_defi_decode PRIVATE FINCEPT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+
+# src/services/defi/DefiService.{h,cpp} over the real HttpClient and a loopback server: no
+# Fincept credentials, stale replies dropped, errors.
+fincept_add_test(tst_defi_service
+    tst_defi_service.cpp
+    "${PROJECT_SOURCE_DIR}/src/services/defi/DefiService.cpp"
+    "${PROJECT_SOURCE_DIR}/src/services/defi/DefiDecode.cpp"
+    "${PROJECT_SOURCE_DIR}/src/network/http/HttpClient.h"
+    "${PROJECT_SOURCE_DIR}/src/network/http/HttpClient.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/logging/Logger.cpp")
+target_link_libraries(tst_defi_service PRIVATE Qt6::Network)
+
+# The DeFi screen's widgets over a loopback server: borrower row -> Wallet, job cancel, no polling while
+# hidden, closing with requests in flight, the SERVER dialog. SettingsRepository and ScreenStateManager are
+# stubs (tests/stubs) and the test supplies an in-memory secret backend: nothing of the user's is touched.
+fincept_add_test(tst_defi_screen
+    tst_defi_screen.cpp
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiScreen.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiScreen.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiPoolsTab.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiPoolsTab.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiLendingTab.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiLendingTab.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiBorrowersPage.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiBorrowersPage.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiWalletTab.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiWalletTab.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiWidgets.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiWidgets.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiLiquidityChart.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiLiquidityChart.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiCurveChart.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiCurveChart.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiServerDialog.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiServerDialog.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiJobBox.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiJobBox.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiSeriesChart.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiSeriesChart.cpp"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiHistoryPanel.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/defi/DefiHistoryPanel.cpp"
+    "${PROJECT_SOURCE_DIR}/src/services/defi/DefiService.h"
+    "${PROJECT_SOURCE_DIR}/src/services/defi/DefiService.cpp"
+    "${PROJECT_SOURCE_DIR}/src/services/defi/DefiDecode.cpp"
+    "${PROJECT_SOURCE_DIR}/src/services/defi/DefiSettings.cpp"
+    "${PROJECT_SOURCE_DIR}/src/network/http/HttpClient.h"
+    "${PROJECT_SOURCE_DIR}/src/network/http/HttpClient.cpp"
+    "${PROJECT_SOURCE_DIR}/src/storage/secure/SecureStorage.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/EmptyState.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/EmptyState.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/LoadingSkeleton.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/LoadingSkeleton.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/AutoLoadPolicy.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/Requirements.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemePalettes.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeRestyle.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/logging/Logger.cpp")
+target_compile_definitions(tst_defi_screen PRIVATE FINCEPT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(tst_defi_screen PRIVATE Qt6::Widgets Qt6::Network Qt6::Concurrent)
+target_include_directories(tst_defi_screen BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/stubs")
+set_tests_properties(tst_defi_screen PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

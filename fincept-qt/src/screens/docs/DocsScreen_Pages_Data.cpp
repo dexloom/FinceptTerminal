@@ -47,6 +47,24 @@ QWidget* DocsScreen::page_dbnomics() {
         });
 }
 
+QWidget* DocsScreen::page_defi() {
+    return make_page(
+        tr("DEFI"), tr("Uniswap and Curve pools, Aave and Morpho lending, any wallet's positions — read-only"),
+        {
+            {tr("OVERVIEW"), tr("The DeFi screen reads a DeFi data server that you run. It connects no wallet, "
+                                "signs nothing and sends no transaction.")},
+            {tr("KEY FEATURES"), tr("■  Pools — Find a pair's pools or open one by address or v4 id\n"
+                                    "■  Liquidity map — Uniswap liquidity by price around the current price\n"
+                                    "■  Curve — Coin composition against balance, and a slippage ladder\n"
+                                    "■  Quotes — Expected output, fee and price impact of a swap\n"
+                                    "■  Lending — Aave v3 reserves, Morpho markets and vaults, with warnings\n"
+                                    "■  Borrowers — Aave and Morpho debtors by health factor or debt\n"
+                                    "■  Wallet — Health factors, supplies, borrows and collateral of any address")},
+            {tr("SERVER"), tr("The default address is http://127.0.0.1:8090. Change it, or set a token, with the "
+                              "SERVER button on the screen. The server sees the addresses you look up.")},
+        });
+}
+
 QWidget* DocsScreen::page_economics() {
     return make_page(
         tr("ECONOMICS"), tr("Macroeconomic data and analysis tools"),

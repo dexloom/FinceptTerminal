@@ -1,0 +1,66 @@
+{
+ "chain": 1,
+ "block": 26685430,
+ "block_hash": "0xacfdc66755b14fd93c3f9106a160db14fd912b56b9fae2ac495b6e59882bd27a",
+ "ts": 1797936383,
+ "age_s": 19,
+ "cached": false,
+ "source": "fetch",
+ "data": {
+  "source": {
+   "fetched_at": 1797936388,
+   "stale": false
+  },
+  "total": 170,
+  "offset": 0,
+  "ranked_by": "total_assets_usd",
+  "vaults": [
+   {
+    "address": "0xfc8c624b6080a0a780583799f2a862de936f6e22",
+    "version": "2.0",
+    "name": "Sentora x Spark RLUSD",
+    "symbol": "sxsRLUSD",
+    "asset": {
+     "address": "0x8292bb45bf1ee4d140127049757c2e0ff06317ed",
+     "symbol": "RLUSD",
+     "decimals": 18
+    },
+    "total_assets": {
+     "raw": "500007502096024567369176761",
+     "value": 500007502.0960246,
+     "usd": 500041252.6024161
+    },
+    "fee_value": 0.1,
+    "apy": 0.002281180151844235,
+    "net_apy": 0.002052828162063378,
+    "markets": 0,
+    "adapters": 1,
+    "warnings": [],
+    "errors": []
+   },
+   {
+    "address": "0xb576765fb15505433af24fee2c0325895c559fb2",
+    "version": "2.0",
+    "name": "Paypal USD Main",
+    "symbol": "senPYUSDmain",
+    "asset": {
+     "address": "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
+     "symbol": "PYUSD",
+     "decimals": 6
+    },
+    "total_assets": {
+     "raw": "341986324932313",
+     "value": 341986324.932313,
+     "usd": 341926549.1425781
+    },
+    "fee_value": 0.0,
+    "apy": 0.03108183978829176,
+    "net_apy": 0.020822404091150628,
+    "markets": 0,
+    "adapters": 1,
+    "warnings": [],
+    "errors": []
+   }
+  ]
+ }
+}

@@ -183,7 +183,8 @@ QString list_screens(WindowFrame* f) {
     lines << QStringLiteral(
         "Do the work on the screen that owns it: one company (quote, chart, financials, valuation, peers, "
         "filings) = equity_research; market overview, indices, movers, sectors = markets; stock orders and "
-        "positions = equity_trading; crypto orders = crypto_trading; coins, on-chain, DeFi = crypto_center; "
+        "positions = equity_trading; crypto orders = crypto_trading; coins, wallet, on-chain = crypto_center; "
+        "Uniswap / Curve pools, Aave / Morpho lending, any address's DeFi positions = defi; "
         "holdings, P&L, allocation, risk = portfolio; watchlists = watchlist; headlines = news; filters and "
         "stock screens = screener; option chains and strategies = fno; futures, swaps, pricing models = "
         "derivatives; volatility surfaces = surface_analytics; strategy tests = backtesting; rule-based or "
