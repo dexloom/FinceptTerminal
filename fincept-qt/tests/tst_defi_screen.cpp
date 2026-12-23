@@ -4,6 +4,8 @@
 //     followed to its end;
 //   * nothing is polled while the page is not visible, and closing the screen with a request or a job
 //     poll in flight is harmless;
+//   * the live view asks one request at a time, only while shown, keeps the user's place, and stops
+//     on an error, a protocol change and a server that has no live view;
 //   * the SERVER dialog stores, keeps and removes the URL and the token.
 // Settings are the in-memory stub and secure storage is the real facade over an in-memory backend:
 // nothing is read from or written to this computer's data folder or secret store.
@@ -24,6 +26,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTabWidget>
@@ -33,6 +36,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QNetworkRequest>
+#include <QScrollBar>
+#include <QHeaderView>
 #include <QTableWidget>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -130,6 +135,8 @@ class FakeServer : public QObject {
     QByteArray unavailable; ///< requests containing this answer 503 with `unavailable_msg`
     QByteArray unavailable_msg;
     int delete_status = 200;
+    int audit_mismatches = 0; ///< put into live answers
+    int live_rows = 0;        ///< more rows for live answers, so the table scrolls
     QByteArray hold; ///< requests whose line contains this are not answered until release()
     QList<QPair<QPointer<QTcpSocket>, QByteArray>> held;
 
@@ -151,6 +158,8 @@ class FakeServer : public QObject {
                                : line.contains("/morpho/") ? "history_morpho"
                                                            : "history_pool");
             }
+        } else if (line.contains("/aave-v4/reserves ")) {
+            body = fixture("reserves_v4");
         } else if (line.contains("/reserves ")) {
             body = fixture("reserves");
         } else if (line.contains("/morpho/markets?")) {
@@ -171,6 +180,8 @@ class FakeServer : public QObject {
                 body = R"({"code":400,"error":"bad_request","msg":"sort must be hf or debt"})";
             } else if (line.contains("sort=debt_usd")) {
                 body = fixture("borrowers_debt_usd");
+            } else if (line.contains("live=true") && !old_server) {
+                body = live_answer();
             } else if (line.contains("/morpho/")) {
                 body = fixture(old_server ? "borrowers_morpho" : "borrowers_described");
             } else {
@@ -200,6 +211,33 @@ class FakeServer : public QObject {
             return;
         }
         answer(s, status, body);
+    }
+    /// The recorded v4 ranking, its first wallet also in a second spoke.
+    QByteArray live_answer() const {
+        QJsonObject root = QJsonDocument::fromJson(fixture("borrowers_v4_live")).object();
+        QJsonObject data = root.value("data").toObject();
+        QJsonArray rows = data.value("borrowers").toArray();
+        QJsonObject again = rows.at(0).toObject();
+        again["spoke"] = rows.at(1).toObject().value("spoke");
+        again["spoke_name"] = rows.at(1).toObject().value("spoke_name");
+        rows.append(again);
+        for (int i = 0; i < live_rows; ++i) {
+            QJsonObject more = rows.at(2).toObject();
+            more["user"] = QStringLiteral("0x%1").arg(i, 40, 16, QLatin1Char('0'));
+            rows.append(more);
+        }
+        data["borrowers"] = rows;
+        QJsonObject live = data.value("live").toObject();
+        QJsonObject audit = live.value("audit").toObject();
+        QJsonArray mismatches;
+        for (int i = 0; i < audit_mismatches; ++i)
+            mismatches.append(QJsonObject{{"user", kUser}, {"resolved_by_reread", false}});
+        audit["mismatches"] = mismatches;
+        audit["mismatches_total"] = audit_mismatches;
+        live["audit"] = audit;
+        data["live"] = live;
+        root["data"] = data;
+        return QJsonDocument(root).toJson(QJsonDocument::Compact);
     }
     static void answer(QTcpSocket* s, int status, const QByteArray& body) {
         s->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: application/json\r\nContent-Length: " +
@@ -238,6 +276,38 @@ DefiBorrowersPage* load_borrowers(DefiScreen& screen) {
     DefiBorrowersPage* page = screen.lending_tab()->borrowers_page();
     if (QPushButton* load = by_text(page, QStringLiteral("LOAD")))
         QTest::mouseClick(load, Qt::LeftButton);
+    return page;
+}
+
+bool says(const QWidget* root, const QString& part) {
+    for (QLabel* label : root->findChildren<QLabel*>())
+        if (label->isVisible() && label->text().contains(part))
+            return true;
+    return false;
+}
+
+constexpr const char* kV4Chains = R"({"chains":[{"chain":1,"protocols":["aave-v3","aave-v4","uniswap","morpho"]}]})";
+constexpr const char* kLiveAsked = "GET /defi/v1/1/lending/aave-v4/borrowers?";
+constexpr const char* kV4Index =
+    R"({"indexes":[{"index":"aave-v4-borrowers","checkpoint_block":1000,"blocks_covered":1000,"start_block":1,"job":null}]})";
+
+/// Lending > Borrowers on Aave v4, live ticked, with a short period.
+DefiBorrowersPage* start_live(DefiScreen& screen, int interval_ms) {
+    screen.resize(1400, 700);
+    screen.show();
+    screen.show_tab(1);
+    screen.lending_tab()->show_page(DefiLendingTab::PageCount);
+    DefiBorrowersPage* page = screen.lending_tab()->borrowers_page();
+    page->set_live_interval(interval_ms);
+    // The protocol is there once the server has listed the chain's.
+    for (int i = 0; i < 100; ++i) {
+        page->set_protocol(QStringLiteral("aave-v4"));
+        if (by_text<QCheckBox>(page, QStringLiteral("Live")) &&
+            page->findChildren<QComboBox*>().first()->currentData().toString() == QLatin1String("aave-v4"))
+            break;
+        QTest::qWait(20);
+    }
+    click(by_text<QCheckBox>(page, QStringLiteral("Live")));
     return page;
 }
 
@@ -722,6 +792,192 @@ class TstDefiScreen : public QObject {
         server_->release();
         QTest::qWait(3500);
         QCOMPARE(server_->requests.size(), requests);
+    }
+
+    void live_is_off_until_ticked_and_v4_names_the_spoke() {
+        server_->chains = kV4Chains;
+        server_->indexes = kV4Index;
+        server_->audit_mismatches = 0;
+        DefiScreen screen([this]() { return DefiServerConfig{server_->base(), {}, {}}; }, nullptr);
+        DefiBorrowersPage* page = start_live(screen, 200);
+        QTRY_VERIFY(shown_table(page));
+        QTableWidget* table = shown_table(page);
+        QCOMPARE(table->horizontalHeaderItem(5)->text(), QString("Spoke"));
+        QVERIFY(!table->isColumnHidden(5));
+        QCOMPARE(table->item(0, 5)->text(), QString("Main"));
+        QCOMPARE(table->item(4, 0)->text(), table->item(0, 0)->text()); // one wallet, two spokes
+        QVERIFY(table->item(4, 5)->text() != table->item(0, 5)->text());
+        QVERIFY(says(page, "Audit: 50 checked, 0 mismatches"));
+        QVERIFY(says(page, "Live · Block"));
+        QTRY_VERIFY(server_->count(kLiveAsked) >= 3); // refreshed by itself
+        QVERIFY(server_->requests.last().contains("&live=true"));
+        QVERIFY2(page->minimumSizeHint().width() <= 1100, qPrintable(QString::number(page->minimumSizeHint().width())));
+
+        server_->audit_mismatches = 2;
+        QTRY_VERIFY(says(page, "⚠ Audit: 50 checked, 2 differ"));
+        QVERIFY(!says(page, "0 mismatches"));
+
+        click(by_text<QCheckBox>(page, "Live"));
+        const int asked = server_->count(kLiveAsked);
+        QTest::qWait(700);
+        QCOMPARE(server_->count(kLiveAsked), asked);
+        QVERIFY(!page->refresh_scheduled());
+        QVERIFY(shown_table(page)); // the rows stay
+        QVERIFY(!says(page, "Audit"));
+        QVERIFY(!says(page, "Live ·"));
+    }
+
+    void the_spoke_filter_reaches_the_server() {
+        server_->chains = kV4Chains;
+        server_->indexes = kV4Index;
+        DefiScreen screen([this]() { return DefiServerConfig{server_->base(), {}, {}}; }, nullptr);
+        DefiBorrowersPage* page = start_live(screen, 200);
+        QComboBox* spoke = nullptr;
+        for (QComboBox* combo : page->findChildren<QComboBox*>())
+            if (combo->accessibleName() == "Aave v4 spoke")
+                spoke = combo;
+        QVERIFY(spoke);
+        QTRY_VERIFY(spoke->findText("Bluechip") > 0);
+        spoke->setCurrentIndex(spoke->findText("Bluechip"));
+        click(by_text(page, "LOAD"));
+        QTRY_VERIFY(server_->requests.last().contains("&market=0x973a023a77420ba610f06b3858ad991df6d85a08"));
+        QVERIFY(server_->requests.last().contains("&live=true"));
+    }
+
+    void live_never_overlaps_and_rests_when_hidden() {
+        server_->chains = kV4Chains;
+        server_->indexes = kV4Index;
+        DefiScreen screen([this]() { return DefiServerConfig{server_->base(), {}, {}}; }, nullptr);
+        server_->hold = "live=true";
+        DefiBorrowersPage* page = start_live(screen, 100);
+        QTRY_COMPARE(server_->held.size(), 1);
+        QTest::qWait(600); // many periods: nothing more while the first is unanswered
+        screen.show_tab(0);
+        screen.show_tab(1);
+        QTest::qWait(200);
+        QCOMPARE(server_->count(kLiveAsked), 1);
+        server_->hold.clear();
+        server_->release();
+        // A server slower than the period is left alone as long as it took.
+        QTest::qWait(300);
+        QCOMPARE(server_->count(kLiveAsked), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(server_->count(kLiveAsked) >= 3, 8000);
+
+        screen.show_tab(0);
+        QTest::qWait(300);
+        int asked = server_->count(kLiveAsked);
+        QTest::qWait(600);
+        QCOMPARE(server_->count(kLiveAsked), asked);
+        QVERIFY(!page->refresh_scheduled());
+        screen.show_tab(1);
+        QTRY_VERIFY(server_->count(kLiveAsked) > asked);
+
+        screen.hide();
+        QTest::qWait(300);
+        asked = server_->count(kLiveAsked);
+        QTest::qWait(600);
+        QCOMPARE(server_->count(kLiveAsked), asked);
+        screen.show();
+        QTRY_VERIFY(server_->count(kLiveAsked) > asked);
+    }
+
+    void a_refresh_keeps_the_users_place() {
+        server_->chains = kV4Chains;
+        server_->indexes = kV4Index;
+        server_->live_rows = 60;
+        DefiScreen screen([this]() { return DefiServerConfig{server_->base(), {}, {}}; }, nullptr);
+        DefiBorrowersPage* page = start_live(screen, 150);
+        QTRY_VERIFY(shown_table(page));
+        QTableWidget* table = shown_table(page);
+        table->sortItems(0, Qt::DescendingOrder);
+        table->selectRow(3);
+        const QString user = table->item(3, 0)->text();
+        QVERIFY(table->verticalScrollBar()->maximum() > 0);
+        table->verticalScrollBar()->setValue(table->verticalScrollBar()->maximum() / 2);
+        const int scrolled = table->verticalScrollBar()->value();
+        const int asked = server_->count(kLiveAsked);
+        QTRY_VERIFY(server_->count(kLiveAsked) >= asked + 3);
+        QCOMPARE(table->verticalScrollBar()->value(), scrolled);
+        const auto rows = table->selectionModel()->selectedRows();
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(table->item(rows.first().row(), 0)->text(), user);
+        QCOMPARE(table->horizontalHeader()->sortIndicatorSection(), 0);
+        QCOMPARE(table->horizontalHeader()->sortIndicatorOrder(), Qt::DescendingOrder);
+        QVERIFY(screen.wallet_tab()->isHidden()); // reselecting is not clicking
+    }
+
+    void live_stops_on_an_error_and_on_a_protocol_change() {
+        server_->chains = kV4Chains;
+        server_->indexes = kV4Index;
+        DefiScreen screen([this]() { return DefiServerConfig{server_->base(), {}, {}}; }, nullptr);
+        DefiBorrowersPage* page = start_live(screen, 100);
+        QTRY_VERIFY(shown_table(page));
+        server_->unavailable = "live=true";
+        server_->unavailable_msg = "node down";
+        QTRY_VERIFY(says(page, "Live stopped"));
+        QVERIFY(says(page, "node down"));
+        auto* live = by_text<QCheckBox>(page, "Live");
+        QVERIFY(!live->isChecked());
+        QVERIFY(shown_table(page)); // the last rows stay
+        int asked = server_->count(kLiveAsked);
+        QTest::qWait(500);
+        QCOMPARE(server_->count(kLiveAsked), asked);
+
+        server_->unavailable.clear();
+        click(live);
+        QTRY_VERIFY(server_->count(kLiveAsked) >= asked + 2);
+        page->set_protocol("aave-v3");
+        QVERIFY(!live->isChecked());
+        asked = server_->count(kLiveAsked);
+        QTest::qWait(500);
+        QCOMPARE(server_->count(kLiveAsked), asked);
+        QVERIFY(!says(page, "Audit"));
+    }
+
+    void a_live_snapshot_is_a_job_first() {
+        server_->chains = kV4Chains;
+        server_->indexes = kV4Index;
+        server_->jobs = true;
+        DefiScreen screen([this]() { return DefiServerConfig{server_->base(), {}, {}}; }, nullptr);
+        DefiBorrowersPage* page = start_live(screen, 100);
+        QTRY_VERIFY(by_text(page, "CANCEL"));
+        QCOMPARE(server_->count(kLiveAsked), 1);
+        server_->job_done = true;
+        QTRY_VERIFY_WITH_TIMEOUT(shown_table(page), 8000);
+        QTRY_VERIFY(server_->count(kLiveAsked) >= 3);
+        QVERIFY(by_text<QCheckBox>(page, "Live")->isChecked());
+    }
+
+    void a_long_first_build_is_asked_about_with_live_too() {
+        server_->chains = kV4Chains;
+        server_->indexes = R"({"indexes":[]})";
+        DefiScreen screen([this]() { return DefiServerConfig{server_->base(), {}, {}}; }, nullptr);
+        DefiBorrowersPage* page = start_live(screen, 100);
+        QTRY_VERIFY(by_text(page, "BUILD INDEX AND LOAD"));
+        QTest::qWait(400);
+        QCOMPARE(server_->count(kLiveAsked), 0);
+        click(by_text(page, "BUILD INDEX AND LOAD"));
+        QTRY_VERIFY(server_->count(kLiveAsked) >= 2);
+    }
+
+    void a_server_without_a_live_view_is_not_called_live() {
+        server_->old_server = true;
+        DefiScreen screen([this]() { return DefiServerConfig{server_->base(), {}, {}}; }, nullptr);
+        screen.resize(1400, 900);
+        screen.show();
+        screen.show_tab(1);
+        screen.lending_tab()->show_page(DefiLendingTab::PageCount);
+        DefiBorrowersPage* page = screen.lending_tab()->borrowers_page();
+        page->set_live_interval(100);
+        QComboBox* protocol = page->findChildren<QComboBox*>().first();
+        QCOMPARE(protocol->findData("aave-v4"), -1); // not listed by this server
+        click(by_text<QCheckBox>(page, "Live"));
+        QTRY_VERIFY(shown_table(page));
+        QVERIFY(says(page, "no live view"));
+        QVERIFY(!says(page, "Live ·"));
+        QVERIFY(!by_text<QCheckBox>(page, "Live")->isChecked());
+        QTest::qWait(500);
+        QCOMPARE(server_->count("GET /defi/v1/1/lending/aave-v3/borrowers?"), 1);
     }
 
     void server_dialog_saves_and_removes() {

@@ -57,7 +57,7 @@ class DefiService : public QObject {
     using ConfigProvider = std::function<DefiServerConfig()>;
 
     /// What a request is for: one reply per slot is ever delivered.
-    enum class Slot { Chains, Pools, Liquidity, Quote, Reserves, Markets, Vaults, Wallet, Borrowers, Job, JobCancel, History, MorePools, Count };
+    enum class Slot { Chains, Pools, Liquidity, Quote, Reserves, Markets, Vaults, Wallet, Borrowers, Job, JobCancel, History, MorePools, Spokes, Count };
 
     explicit DefiService(ConfigProvider config, QObject* parent = nullptr);
 
@@ -78,19 +78,22 @@ class DefiService : public QObject {
     void fetch_quote(int chain, const QString& id, const QString& token_in, const QString& token_out,
                      const QString& raw_amount, Callback<QuoteResult> callback);
     void fetch_reserves(int chain, Callback<QVector<AaveReserve>> callback);
+    /// Aave v4's spokes.
+    void fetch_spokes(int chain, Callback<QVector<fincept::services::defi::AaveSpoke>> callback);
     void fetch_markets(int chain, int offset, Callback<MorphoMarketPage> callback);
     void fetch_vaults(int chain, int offset, Callback<MorphoVaultPage> callback);
     void fetch_wallet(int chain, const QString& address, Callback<Wallet> callback);
 
     struct BorrowerQuery {
-        QString protocol; ///< "aave-v3" or "morpho"
-        QString market;   ///< Morpho; empty = all
+        QString protocol; ///< "aave-v3", "aave-v4" or "morpho"
+        QString market;   ///< Morpho: a market id; Aave v4: a spoke's address; empty = all
         QString max_hf;   ///< empty = any
         QString sort = QStringLiteral("hf"); ///< "hf", "debt" (one market or Aave) or "debt_usd" (across markets)
         QString min_debt;     ///< in the debt's own unit; empty = the server's default
         QString min_debt_usd; ///< across Morpho markets, instead of min_debt
         QString abandoned;    ///< Morpho: "include" or "exclude"; empty = the server's default
         bool hide_bad_debt = false;
+        bool live = false; ///< positions brought to the head; a server without it ignores this
         int limit = 100;
     };
     /// The reply's data is either the ranking or the job building it (data.pending).

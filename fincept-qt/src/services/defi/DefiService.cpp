@@ -153,6 +153,12 @@ void DefiService::fetch_reserves(int chain, Callback<QVector<AaveReserve>> callb
                                    &decode_reserves, std::move(callback));
 }
 
+void DefiService::fetch_spokes(int chain, Callback<QVector<fincept::services::defi::AaveSpoke>> callback) {
+    get_data<QVector<fincept::services::defi::AaveSpoke>>(
+        Slot::Spokes, QStringLiteral("/defi/v1/%1/lending/aave-v4/reserves").arg(chain), &decode_spokes,
+        std::move(callback));
+}
+
 void DefiService::fetch_markets(int chain, int offset, Callback<MorphoMarketPage> callback) {
     get_data<MorphoMarketPage>(Slot::Markets,
                                QStringLiteral("/defi/v1/%1/lending/morpho/markets?limit=%2&offset=%3")
@@ -192,6 +198,8 @@ void DefiService::fetch_borrowers(int chain, const BorrowerQuery& query,
     }
     if (query.hide_bad_debt)
         path += QStringLiteral("&bad_debt=exclude");
+    if (query.live)
+        path += QStringLiteral("&live=true");
     get(Slot::Borrowers, path, [callback = std::move(callback)](const QJsonObject& root, const DefiError* error) {
         DefiReply<fincept::services::defi::Borrowers> reply;
         QJsonValue data;

@@ -212,6 +212,30 @@ class TstDefiService : public QObject {
         QVERIFY(server_->requests.last().startsWith("DELETE /defi/v1/jobs/7 "));
     }
 
+    void live_and_aave_v4_parameters() {
+        DefiService service([&]() { return DefiServerConfig{server_->base(), {}, {}}; });
+        server_->answer_with = R"({"chain":1,"block":5,"data":{"spokes":[{"spoke":"0xs","name":"Main"}]}})";
+        QVector<AaveSpoke> spokes;
+        service.fetch_spokes(1, [&](const DefiReply<QVector<AaveSpoke>>& r) { spokes = r.data; });
+        QTRY_COMPARE(spokes.size(), 1);
+        QVERIFY(server_->requests.last().startsWith("GET /defi/v1/1/lending/aave-v4/reserves "));
+
+        DefiService::BorrowerQuery query;
+        query.protocol = "aave-v4";
+        query.market = "0xs";
+        query.live = true;
+        server_->answer_with = R"({"chain":1,"block":5,"data":{"protocol":"aave-v4","borrowers":[]}})";
+        int done = 0;
+        service.fetch_borrowers(1, query, [&](const DefiReply<Borrowers>&) { ++done; });
+        QTRY_COMPARE(done, 1);
+        QVERIFY(server_->requests.last().startsWith(
+            "GET /defi/v1/1/lending/aave-v4/borrowers?limit=100&sort=hf&market=0xs&live=true "));
+        query.live = false;
+        service.fetch_borrowers(1, query, [&](const DefiReply<Borrowers>&) { ++done; });
+        QTRY_COMPARE(done, 2);
+        QVERIFY(!server_->requests.last().contains("live=")); // "keep-alive" is in the headers
+    }
+
     void redirects_are_not_followed_data() {
         QTest::addColumn<int>("code");
         for (int code : {301, 302, 303, 307, 308})

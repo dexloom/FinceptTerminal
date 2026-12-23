@@ -6,6 +6,7 @@
 
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QScrollBar>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -32,6 +33,12 @@ QString format_two(const OptNum& v) {
 QString format_count(const OptNum& v) {
     return v ? QLocale(QLocale::English).toString(*v, 'f', 0) : dash();
 }
+
+QString protocol_name(const QString& protocol) {
+    if (protocol == QLatin1String("morpho"))
+        return DefiBorrowersPage::tr("Morpho");
+    return protocol == QLatin1String("aave-v4") ? DefiBorrowersPage::tr("Aave v4") : DefiBorrowersPage::tr("Aave v3");
+}
 } // namespace
 
 DefiBorrowersPage::DefiBorrowersPage(const DefiContext& context, QWidget* parent)
@@ -42,8 +49,9 @@ DefiBorrowersPage::DefiBorrowersPage(const DefiContext& context, QWidget* parent
     layout->setContentsMargins(0, 8, 0, 0);
     auto* bar = new QHBoxLayout;
     protocol_ = new QComboBox(this);
-    protocol_->addItem(tr("Aave v3"), QStringLiteral("aave-v3"));
-    protocol_->addItem(tr("Morpho"), QStringLiteral("morpho"));
+    // Aave v4 is offered only on a chain that lists it (set_protocols).
+    for (const char* protocol : {"aave-v3", "morpho"})
+        protocol_->addItem(protocol_name(QLatin1String(protocol)), QLatin1String(protocol));
     protocol_->setAccessibleName(tr("Protocol"));
     market_ = new QComboBox(this);
     market_->setEditable(true);
@@ -52,6 +60,12 @@ DefiBorrowersPage::DefiBorrowersPage(const DefiContext& context, QWidget* parent
     market_->setMinimumWidth(280);
     market_->setAccessibleName(tr("Morpho market, or its id"));
     market_->setToolTip(tr("Pick a market or paste its id"));
+    spoke_ = new QComboBox(this);
+    spoke_->addItem(tr("All spokes"), QString());
+    spoke_->setMinimumWidth(220);
+    spoke_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    spoke_->setAccessibleName(tr("Aave v4 spoke"));
+    spoke_->setToolTip(tr("A spoke is a market of its own: a wallet has one health factor in each"));
     max_hf_ = new QLineEdit(QLatin1String(kBorrowersMaxHf), this);
     max_hf_->setFixedWidth(90);
     max_hf_->setPlaceholderText(tr("any"));
@@ -71,11 +85,16 @@ DefiBorrowersPage::DefiBorrowersPage(const DefiContext& context, QWidget* parent
     show_abandoned_->setToolTip(tr("Abandoned: the market is fully lent out and unused, so its debt grows only on paper."));
     auto* load_button = new QPushButton(tr("LOAD"), this);
     load_button->setObjectName(QStringLiteral("defiPrimary"));
+    live_ = new QCheckBox(tr("Live"), this);
+    live_->setToolTip(tr("Positions at the latest block, asked for again every few seconds while this page is shown. "
+                         "Changed filters apply with LOAD."));
     // Two rows: in one they would force the whole screen wider than a laptop window.
     bar->addWidget(protocol_);
     bar->addWidget(market_);
+    bar->addWidget(spoke_);
     bar->addWidget(sort_);
     bar->addWidget(load_button);
+    bar->addWidget(live_);
     bar->addStretch();
     stamp_ = defi_label({}, "defiStamp", this);
     bar->addWidget(stamp_);
@@ -97,6 +116,13 @@ DefiBorrowersPage::DefiBorrowersPage(const DefiContext& context, QWidget* parent
     summary_ = defi_label({}, "defiStamp", this);
     summary_->setWordWrap(true);
     layout->addWidget(summary_);
+    live_note_ = defi_label({}, "defiStamp", this);
+    live_warning_ = defi_label({}, "defiWarn", this);
+    for (QLabel* label : {live_note_, live_warning_}) {
+        label->setWordWrap(true);
+        label->hide();
+        layout->addWidget(label);
+    }
 
     table_ = defi_table({tr("Address"), tr("Health factor"), tr("Debt"), tr("Debt $"), tr("Collateral"), tr("Market"),
                          tr("LLTV")});
@@ -106,12 +132,16 @@ DefiBorrowersPage::DefiBorrowersPage(const DefiContext& context, QWidget* parent
     job_ = new DefiJobBox(context_, stack_);
     connect(job_, &DefiJobBox::finished, this, [this]() { load(true); }); // the ranking is ready now
     connect(job_, &DefiJobBox::cancelled, this, [this]() {
+        end_live();
         stack_->setCurrentWidget(pane_);
         pane_->show_empty(tr("Cancelled"), tr("Press LOAD to start again."));
     });
     connect(job_, &DefiJobBox::failed, this, [this](const DefiError& error) {
         stack_->setCurrentWidget(pane_);
-        pane_->show_error(error, [this]() { load(); });
+        if (live_->isChecked())
+            live_failed(error);
+        else
+            pane_->show_error(error, [this]() { load(); });
     });
     stack_->addWidget(pane_);
     stack_->addWidget(job_);
@@ -125,6 +155,21 @@ DefiBorrowersPage::DefiBorrowersPage(const DefiContext& context, QWidget* parent
         update_controls();
         if (protocol_->currentData().toString() == QLatin1String("morpho"))
             emit markets_wanted();
+        fetch_spokes();
+    });
+    connect(live_, &QCheckBox::toggled, this, [this](bool on) {
+        if (!on) {
+            live_unticked();
+            return;
+        }
+        load();
+        if (!input_error_->text().isEmpty())
+            end_live(); // nothing was asked
+    });
+    refresh_timer_.setSingleShot(true);
+    connect(&refresh_timer_, &QTimer::timeout, this, [this]() {
+        if (on_screen())
+            request();
     });
     connect(market_, &QComboBox::currentTextChanged, this, [this]() { update_controls(); });
     // The default limit belongs to the health-factor order. A ranking by debt is of everyone, not
@@ -155,6 +200,7 @@ void DefiBorrowersPage::update_controls() {
     const bool morpho = protocol_->currentData().toString() == QLatin1String("morpho");
     const bool one_market = morpho && !market_id().isEmpty();
     market_->setVisible(morpho);
+    spoke_->setVisible(protocol_->currentData().toString() == QLatin1String("aave-v4"));
     show_abandoned_->setVisible(morpho);
     // Morpho debts are in each market's own loan token: across markets they compare in USD only.
     const int by_usd = sort_->findData(QStringLiteral("debt_usd"));
@@ -211,8 +257,10 @@ void DefiBorrowersPage::set_protocol(const QString& protocol) {
 void DefiBorrowersPage::set_protocols(const QStringList& protocols) {
     const QString current = protocol_->currentData().toString();
     QStringList offered;
-    for (const char* protocol : {"aave-v3", "morpho"}) {
-        if (defi_offers(protocols, protocol))
+    for (const char* protocol : {"aave-v3", "aave-v4", "morpho"}) {
+        // v4 is newer than the screen's servers may be: not offered on a guess.
+        const bool newer = QLatin1String(protocol) == QLatin1String("aave-v4");
+        if (newer ? protocols.contains(QLatin1String(protocol)) : defi_offers(protocols, protocol))
             offered << QLatin1String(protocol);
     }
     QStringList listed;
@@ -224,7 +272,7 @@ void DefiBorrowersPage::set_protocols(const QStringList& protocols) {
         const QSignalBlocker block(protocol_);
         protocol_->clear();
         for (const QString& protocol : std::as_const(offered))
-            protocol_->addItem(protocol == QLatin1String("morpho") ? tr("Morpho") : tr("Aave v3"), protocol);
+            protocol_->addItem(protocol_name(protocol), protocol);
         protocol_->setCurrentIndex(std::max(0, protocol_->findData(current)));
     }
     reset(context_.chain);
@@ -235,8 +283,16 @@ void DefiBorrowersPage::reset(int chain) {
     if (chain != context_.chain) {
         set_markets({}); // another network's markets
         market_->setEditText(tr("All markets"));
+        service_->cancel(DefiService::Slot::Spokes);
+        const QSignalBlocker block(spoke_);
+        while (spoke_->count() > 1)
+            spoke_->removeItem(1);
     }
     context_.chain = chain;
+    end_live();
+    in_flight_ = false;
+    live_note_->hide();
+    live_warning_->hide();
     job_->stop();
     service_->cancel(DefiService::Slot::Borrowers);
     job_->forget_refusal();
@@ -271,6 +327,14 @@ void DefiBorrowersPage::load(bool build_agreed) {
         return;
     }
     job_->stop();
+    // Nothing of what was asked before is wanted, and nothing is refreshed until this is here.
+    refresh_timer_.stop();
+    following_ = false;
+    in_flight_ = false;
+    service_->cancel(DefiService::Slot::Borrowers);
+    live_note_->hide();
+    live_warning_->hide();
+    fetch_spokes();
     summary_->clear();
     stamp_->clear();
     stack_->setCurrentWidget(pane_);
@@ -278,7 +342,7 @@ void DefiBorrowersPage::load(bool build_agreed) {
     // What is asked for now, whatever the fields say by the time the answer is here.
     DefiService::BorrowerQuery query;
     query.protocol = protocol_->currentData().toString();
-    query.market = market;
+    query.market = query.protocol == QLatin1String("aave-v4") ? spoke_->currentData().toString() : market;
     query.max_hf = number ? QString::number(hf) : QString();
     query.sort = sort_->currentData().toString();
     query.hide_bad_debt = hide_bad_->isChecked();
@@ -296,21 +360,11 @@ void DefiBorrowersPage::load(bool build_agreed) {
             query.min_debt = text; // 0: everything
     }
     asked_min_debt_usd_ = query.min_debt_usd;
-    const auto read = [this, chain, query]() {
+    const auto read = [this, query]() {
+        query_ = query;
+        query_.live = live_->isChecked();
         pane_->show_loading(tr("Reading the ranking…"));
-        service_->fetch_borrowers(chain, query, [this](const DefiReply<Borrowers>& r) {
-            if (!r.ok) {
-                pane_->show_error(r.error, [this]() { load(); });
-                return;
-            }
-            if (r.data.pending) {
-                stack_->setCurrentWidget(job_);
-                job_->follow(r.data.job_id);
-                return;
-            }
-            stamp_->setText(defi_stamp_text(r.envelope));
-            render(r.data);
-        });
+        request();
     };
     if (build_agreed) {
         read();
@@ -319,7 +373,10 @@ void DefiBorrowersPage::load(bool build_agreed) {
     pane_->show_loading(tr("Asking what the server has indexed…"));
     service_->fetch_borrower_index(chain, query.protocol, [this, read](const DefiReply<BorrowerIndex>& r) {
         if (!r.ok) {
-            pane_->show_error(r.error, [this]() { load(); });
+            if (live_->isChecked())
+                live_failed(r.error);
+            else
+                pane_->show_error(r.error, [this]() { load(); });
             return;
         }
         if (r.data.ready()) {
@@ -339,18 +396,184 @@ void DefiBorrowersPage::load(bool build_agreed) {
     });
 }
 
+void DefiBorrowersPage::request() {
+    refresh_timer_.stop();
+    in_flight_ = true;
+    sent_.start();
+    service_->fetch_borrowers(context_.chain, query_, [this](const DefiReply<Borrowers>& r) {
+        in_flight_ = false;
+        const bool live = query_.live;
+        if (!r.ok) {
+            if (live)
+                live_failed(r.error);
+            else
+                pane_->show_error(r.error, [this]() { load(); });
+            return;
+        }
+        if (r.data.pending) {
+            following_ = false; // the job first
+            stack_->setCurrentWidget(job_);
+            job_->follow(r.data.job_id);
+            return;
+        }
+        shown_ = r.envelope;
+        render(r.data);
+        const bool answered_live = live && r.data.live;
+        const QString stamp = defi_stamp_text(r.envelope);
+        stamp_->setText(answered_live ? tr("Live · %1").arg(stamp) : stamp);
+        if (!live)
+            return;
+        if (!answered_live) {
+            // An older server takes no notice of the parameter: what it sent is an ordinary ranking.
+            end_live();
+            live_warning_->setText(tr("⚠ This server has no live view: the ranking shown is not live and is not "
+                                      "refreshed."));
+            live_warning_->setToolTip({});
+            live_warning_->show();
+            return;
+        }
+        show_audit(*r.data.live);
+        following_ = true;
+        // One period from request to request; a server slower than that is left alone as long again.
+        const qint64 took = sent_.elapsed();
+        refresh_due_.setRemainingTime(took < live_interval_ms_ ? live_interval_ms_ - took : took);
+        schedule_refresh();
+    });
+}
+
+bool DefiBorrowersPage::on_screen() const {
+    return isVisible() && !window()->isMinimized();
+}
+
+void DefiBorrowersPage::schedule_refresh() {
+    if (following_ && !in_flight_ && on_screen())
+        refresh_timer_.start(static_cast<int>(std::max<qint64>(0, refresh_due_.remainingTime())));
+}
+
+void DefiBorrowersPage::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    schedule_refresh();
+}
+
+void DefiBorrowersPage::hideEvent(QHideEvent* event) {
+    refresh_timer_.stop(); // nothing is asked while nobody is looking
+    QWidget::hideEvent(event);
+}
+
+void DefiBorrowersPage::end_live() {
+    refresh_timer_.stop();
+    following_ = false;
+    const QSignalBlocker block(live_);
+    live_->setChecked(false);
+}
+
+void DefiBorrowersPage::live_unticked() {
+    refresh_timer_.stop();
+    following_ = false;
+    live_note_->hide();
+    live_warning_->hide();
+    const bool rows_shown = stack_->currentWidget() == pane_ && pane_->content_shown();
+    if (rows_shown)
+        stamp_->setText(defi_stamp_text(shown_));
+    // A live request or its job is on the way: not wanted any more.
+    if (query_.live && (in_flight_ || stack_->currentWidget() == job_)) {
+        service_->cancel(DefiService::Slot::Borrowers);
+        in_flight_ = false;
+        job_->stop();
+        if (!rows_shown) {
+            stack_->setCurrentWidget(pane_);
+            pane_->show_empty(tr("Live is off"), tr("Press LOAD for the ranking."));
+        }
+    }
+}
+
+void DefiBorrowersPage::live_failed(const DefiError& error) {
+    end_live();
+    live_note_->hide();
+    if (stack_->currentWidget() == pane_ && pane_->content_shown()) {
+        // The rows stay, said for what they are.
+        stamp_->setText(defi_stamp_text(shown_));
+        live_warning_->setText(tr("⚠ Live stopped: %1 · the rows shown are from block %2. Tick Live to start again.")
+                                   .arg(defi_error_text(error), QLocale(QLocale::English).toString(shown_.block)));
+        live_warning_->setToolTip(error.message);
+        live_warning_->show();
+        return;
+    }
+    pane_->show_error(error, [this]() {
+        const QSignalBlocker block(live_);
+        live_->setChecked(true);
+        load();
+    });
+}
+
+void DefiBorrowersPage::show_audit(const LiveInfo& live) {
+    const bool mismatched = live.mismatches > 0 || live.mismatches_total.value_or(0) > 0;
+    const QString details = tr("First snapshot at block %1 · %2 accounts read again for this answer, in %3 ms · since "
+                               "the snapshot %4 checked against the contracts, %5 mismatches")
+                                .arg(format_count(live.snapshot_block), format_count(live.refreshed),
+                                     format_count(live.refresh_ms), format_count(live.checked_total),
+                                     format_count(live.mismatches_total));
+    live_note_->setVisible(!mismatched);
+    live_warning_->setVisible(mismatched);
+    if (!mismatched) {
+        live_note_->setText(tr("Audit: %1 checked, 0 mismatches").arg(format_count(live.checked)));
+        live_note_->setToolTip(details);
+        return;
+    }
+    live_warning_->setText(
+        tr("⚠ Audit: %1 checked, %2 differ from the contracts (%3 even after reading them again) · %4 mismatches "
+           "since the first snapshot")
+            .arg(format_count(live.checked))
+            .arg(live.mismatches)
+            .arg(live.unresolved)
+            .arg(format_count(live.mismatches_total)));
+    live_warning_->setToolTip(live.mismatched.isEmpty() ? details
+                                                        : details + QLatin1Char('\n') +
+                                                              live.mismatched.join(QLatin1Char('\n')));
+}
+
+void DefiBorrowersPage::fetch_spokes() {
+    if (protocol_->currentData().toString() != QLatin1String("aave-v4") || spoke_->count() > 1)
+        return;
+    // Without this list the picker is filled from the rows, so a failure is not reported.
+    service_->fetch_spokes(context_.chain, [this](const DefiReply<QVector<AaveSpoke>>& r) {
+        for (const AaveSpoke& spoke : r.data)
+            add_spoke(spoke.address, spoke.name);
+    });
+}
+
+void DefiBorrowersPage::add_spoke(const QString& address, const QString& name) {
+    if (address.isEmpty() || spoke_->findData(address, Qt::UserRole, Qt::MatchFixedString) >= 0)
+        return;
+    spoke_->addItem(name.isEmpty() ? address.left(10) + QStringLiteral("…") : name, address);
+}
+
 void DefiBorrowersPage::render(const Borrowers& list) {
     job_->stop();
     const bool morpho = list.protocol == QLatin1String("morpho");
+    const bool v4 = list.protocol == QLatin1String("aave-v4");
+    // A live refresh leaves the user where they were: same scroll position and selected account.
+    const bool keep_view = query_.live && table_->rowCount() > 0;
+    const int scrolled_down = table_->verticalScrollBar()->value();
+    const int scrolled_across = table_->horizontalScrollBar()->value();
+    QString selected;
+    if (keep_view) {
+        const QModelIndexList rows = table_->selectionModel()->selectedRows();
+        if (!rows.isEmpty())
+            selected = table_->item(rows.first().row(), 0)->data(Qt::UserRole).toString();
+    }
+    table_->horizontalHeaderItem(5)->setText(v4 ? tr("Spoke") : tr("Market"));
     table_->horizontalHeaderItem(2)->setText(morpho ? tr("Debt (loan token)") : tr("Debt $"));
     table_->horizontalHeaderItem(4)->setText(morpho ? tr("Collateral (in loan token)") : tr("Collateral $"));
     // Aave's debt is in USD already; the market and its terms are Morpho's.
-    for (const int column : {3, 5, 6})
+    for (const int column : {3, 6})
         table_->setColumnHidden(column, !morpho);
+    table_->setColumnHidden(5, !morpho && !v4);
     table_->horizontalHeader()->setStretchLastSection(false);
 
     QStringList parts;
-    parts << tr("%1 shown of %2 matching, %3 debtors")
+    parts << (v4 ? tr("%1 shown of %2 matching, %3 debtors (a wallet counts once per spoke)")
+                 : tr("%1 shown of %2 matching, %3 debtors"))
                  .arg(list.rows.size())
                  .arg(format_count(list.matching), format_count(list.debtors));
     // What the filters left out is said, so a short list is not read as few debtors.
@@ -380,7 +603,8 @@ void DefiBorrowersPage::render(const Borrowers& list) {
         parts << tr("%1 accounts could not be read and are missing").arg(format_count(list.unreadable));
     if (list.index_block)
         parts << tr("accounts known up to block %1").arg(format_count(list.index_block));
-    parts << tr("click a row to open the wallet");
+    parts << (v4 ? tr("click a row to open the wallet (Aave v4 positions are not listed there yet)")
+                 : tr("click a row to open the wallet"));
     QString summary = parts.join(QStringLiteral(" · "));
     if (abandoned_left_out || abandoned_shown)
         summary += QLatin1Char('\n') +
@@ -389,6 +613,7 @@ void DefiBorrowersPage::render(const Borrowers& list) {
     summary_->setToolTip(list.unreadable_error);
 
     if (list.rows.isEmpty()) {
+        table_->setRowCount(0);
         pane_->show_empty(tr("No borrower matches"), tr("Raise the health factor limit, or leave it empty."));
         stack_->setCurrentWidget(pane_);
         return;
@@ -408,7 +633,9 @@ void DefiBorrowersPage::render(const Borrowers& list) {
             const QString amount = *v > 0 && *v < 0.01 ? QStringLiteral("<0.01") : format_compact(v);
             return token.isEmpty() ? amount : amount + QLatin1Char(' ') + token;
         };
-        table_->setItem(row, 0, defi_text_item(b.user));
+        auto* account = defi_text_item(b.user);
+        account->setData(Qt::UserRole, b.user + QLatin1Char('|') + (v4 ? b.spoke : market));
+        table_->setItem(row, 0, account);
         auto* health = defi_number_item(
             (b.bad_debt ? tr("⚠ bad debt  ") : QString()) + format_two(b.health_factor), b.health_factor);
         if (b.bad_debt) {
@@ -431,6 +658,11 @@ void DefiBorrowersPage::render(const Borrowers& list) {
             name->setToolTip(tr("Abandoned: the market is fully lent out and unused, so its debt grows only on paper.") +
                              QLatin1Char('\n') + market);
         }
+        if (v4) {
+            add_spoke(b.spoke, b.spoke_name);
+            name->setText(b.spoke_name.isEmpty() ? b.spoke.left(10) + QStringLiteral("…") : b.spoke_name);
+            name->setToolTip(b.spoke);
+        }
         table_->setItem(row, 5, name);
         table_->setItem(row, 6, defi_number_item(format_percent(b.lltv), b.lltv));
         ++row;
@@ -438,6 +670,17 @@ void DefiBorrowersPage::render(const Borrowers& list) {
     defi_end_fill(table_);
     pane_->show_content();
     stack_->setCurrentWidget(pane_);
+    if (!keep_view)
+        return;
+    table_->clearSelection();
+    for (int i = 0; !selected.isEmpty() && i < table_->rowCount(); ++i) {
+        if (table_->item(i, 0)->data(Qt::UserRole).toString() == selected) {
+            table_->selectRow(i);
+            break;
+        }
+    }
+    table_->verticalScrollBar()->setValue(scrolled_down);
+    table_->horizontalScrollBar()->setValue(scrolled_across);
 }
 
 } // namespace fincept::screens
