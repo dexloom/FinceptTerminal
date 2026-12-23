@@ -22,6 +22,11 @@
 //
 // A working example: fincept-qt/examples/plugins/hello.
 //
+// Build with hidden symbol visibility (CXX_VISIBILITY_PRESET hidden and
+// VISIBILITY_INLINES_HIDDEN, as the sample does). Otherwise an inline function
+// or variable of yours that has the same qualified name as one of the
+// terminal's is silently replaced by the terminal's at load time.
+//
 // Plugins run inside the terminal with all of its rights; the API keeps an
 // honest plugin independent of the terminal's internals, it is not a sandbox.
 

@@ -27,6 +27,10 @@ set_target_properties(fincept_hello PROPERTIES
     CXX_STANDARD_REQUIRED ON
     AUTOMOC ON
     UNITY_BUILD OFF
+    # Export only the plugin entry point. The terminal and a plugin may both have
+    # a class of the same name, and the loader merges visible inline symbols.
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
     SUFFIX "${CMAKE_SHARED_LIBRARY_SUFFIX}"
     # No path to the build machine's Qt inside the library: it uses the Qt the
     # terminal has already loaded.
