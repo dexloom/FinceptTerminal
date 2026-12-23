@@ -17,7 +17,8 @@ class DefiWalletTab;
 
 /// DeFi: Uniswap and Curve pools and their liquidity, Aave / Morpho lending, any
 /// wallet's positions — read from a DeFi data server. Strictly read-only. Nothing
-/// is requested until the screen is shown, and nothing is polled.
+/// is requested until the screen is shown, and nothing is polled unless the user ticks Live on the
+/// Borrowers page.
 class DefiScreen : public QWidget, public IStatefulScreen {
     Q_OBJECT
   public:

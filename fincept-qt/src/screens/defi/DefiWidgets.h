@@ -23,7 +23,7 @@ struct DefiContext {
     std::function<void(const QString&)> open_wallet;
 };
 
-/// Whether the chain offers `protocol` ("uniswap", "curve", "aave-v3", "morpho").
+/// Whether the chain offers `protocol` ("uniswap", "curve", "aave-v3", "aave-v4", "morpho").
 inline bool defi_offers(const QStringList& protocols, const char* protocol) {
     return protocols.isEmpty() || protocols.contains(QLatin1String(protocol));
 }
