@@ -8,10 +8,12 @@
 // version than the terminal's). Build with the same compiler family / C++
 // standard library as the terminal: std::function crosses the boundary.
 //
-// API version 1 is frozen: no member is added to, removed from or reordered in
-// these classes and structs. Additions arrive as new interfaces obtained through
-// IHostServices::query_service(), which returns nullptr on a terminal that does
-// not have them. An incompatible change raises the major version (PluginApi.h).
+// API version 1 is not frozen yet: it freezes at its first release, because
+// moving a real screen onto it may still show gaps. From then on no member is
+// added to, removed from or reordered in these classes and structs; additions
+// arrive as new interfaces obtained through IHostServices::query_service(),
+// which returns nullptr on a terminal that does not have them, and an
+// incompatible change raises the major version (PluginApi.h).
 //
 // Threads: every method is called on, and every callback runs on, the GUI thread.
 // Ownership: every interface pointer is the host's and lives as long as the
