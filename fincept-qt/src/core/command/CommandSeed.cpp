@@ -453,6 +453,7 @@ const SettingRow kSettings[] = {
     {"python_env", "", QT_TRANSLATE_NOOP("CommandSeed", "Python environment"), "python, packages, venv"},
     {"storage", "", QT_TRANSLATE_NOOP("CommandSeed", "Storage & cache"), "cache, disk, data folder, clear cache"},
     {"cloud_sync", "", QT_TRANSLATE_NOOP("CommandSeed", "Cloud sync"), "sync, backup"},
+    {"plugins", "", QT_TRANSLATE_NOOP("CommandSeed", "Plugins"), "plugin, addon, extension"},
 };
 
 // ── Docs topics (DocsScreen topic ids) ──
@@ -626,12 +627,22 @@ CommandItem cs_item(const QString& id, const QString& title, const QStringList& 
     return it;
 }
 
+QList<ScreenInfo>& cs_added_screens() {
+    static QList<ScreenInfo> list;
+    return list;
+}
+
 } // namespace
+
+void add_screen(const ScreenInfo& screen) {
+    cs_added_screens().append(screen);
+}
 
 QList<ScreenInfo> screens() {
     QList<ScreenInfo> out;
     for (const ScreenRow& r : kScreens)
         out.append({QString::fromLatin1(r.id), cs_tr(r.title), cs_words(r.aliases), cs_words(r.keywords), cs_tr(r.description)});
+    out += cs_added_screens();
     return out;
 }
 
@@ -639,6 +650,9 @@ QString screen_title(const QString& id) {
     for (const ScreenRow& r : kScreens)
         if (id == QLatin1String(r.id))
             return cs_tr(r.title);
+    for (const ScreenInfo& s : std::as_const(cs_added_screens()))
+        if (s.id == id)
+            return s.title;
     return {};
 }
 
@@ -651,6 +665,14 @@ QList<CommandItem> screen_items() {
         it.screen_id = QString::fromLatin1(r.id);
         it.subtitle = cs_tr(r.description);
         it.priority = 5; // a screen beats a same-tier sub-tab / setting of the same name
+        out.append(it);
+    }
+    for (const ScreenInfo& s : std::as_const(cs_added_screens())) {
+        CommandItem it = cs_item(QStringLiteral("screen:") + s.id, s.title, s.keywords, groups::kScreen);
+        it.aliases = s.aliases;
+        it.screen_id = s.id;
+        it.subtitle = s.description;
+        it.priority = 5;
         out.append(it);
     }
     return out;

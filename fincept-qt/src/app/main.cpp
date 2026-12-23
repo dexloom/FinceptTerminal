@@ -46,6 +46,7 @@
 #include "mcp/core/CoreToolsSelfTest.h"
 #include "mcp/server/McpServerSelfTest.h"
 #include "network/http/HttpClient.h"
+#include "plugins/PluginHost.h"
 #include "python/PythonSetupManager.h"
 #include "python/PythonRunner.h"
 #include "python/PythonWorker.h"
@@ -1924,6 +1925,10 @@ int main(int argc, char* argv[]) {
                 return suite.run();
         }
     }
+
+    // Enabled plugins, before any window: their screens join the router, menu and
+    // search (plugins/PluginHost.h). Never in --selftest-* runs (returned above).
+    fincept::plugins::start(argc, argv);
 
     // ── PIN gate at launch ───────────────────────────────────────────────────
     // A configured PIN is asked for before the terminal shows anything, on every

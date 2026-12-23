@@ -53,8 +53,15 @@ inline const QStringList& multi_instance_types() {
     return kTypes;
 }
 
+/// Plugin screens that declare themselves multi-instance (plugins/PluginHost.cpp).
+inline QStringList& plugin_multi_instance_types() {
+    static QStringList types;
+    return types;
+}
+
 inline bool is_multi_instance_type(const QString& dock_id) {
-    return multi_instance_types().contains(base_type(dock_id));
+    const QString type = base_type(dock_id);
+    return multi_instance_types().contains(type) || plugin_multi_instance_types().contains(type);
 }
 
 /// The default: true for every type not listed in multi_instance_types().

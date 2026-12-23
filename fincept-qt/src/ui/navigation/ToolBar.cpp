@@ -1,6 +1,7 @@
 #include "ui/navigation/ToolBar.h"
 
 #include "auth/AuthManager.h"
+#include "plugins/PluginHost.h"
 #include "services/agent_tasks/TaskRunService.h"
 #include "services/llm/LlmService.h"
 #include "services/billing/PlanAccess.h"
@@ -823,6 +824,8 @@ QMenu* ToolBar::build_navigate_menu() {
     nav(tools, tr("Trade Viz"), "trade_viz");
     nav(tools, tr("File Manager"), "file_manager");
     nav(tools, tr("Notes"), "notes");
+
+    fincept::plugins::append_menu(m, add_sub, nav);
 
     m->addSeparator();
 

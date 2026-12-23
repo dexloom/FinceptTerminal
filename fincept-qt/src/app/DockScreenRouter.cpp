@@ -11,6 +11,7 @@
 
 #include "app/WindowFrame.h"
 #include "auth/InactivityGuard.h"
+#include "core/command/CommandSeed.h"
 #include "core/components/PopularityTracker.h"
 #include "core/config/ProfileManager.h"
 #include "core/keys/WindowCycler.h"
@@ -111,8 +112,10 @@ QString DockScreenRouter::title_for_id(const QString& id) {
         {"help", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Help")},
     };
     auto it = titles.find(id);
-    if (it == titles.end())
-        return id;
+    if (it == titles.end()) {
+        const QString added = command::seed::screen_title(id); // plugin screens
+        return added.isEmpty() ? id : added;
+    }
     return QCoreApplication::translate("fincept::DockScreenRouter", it.value());
 }
 

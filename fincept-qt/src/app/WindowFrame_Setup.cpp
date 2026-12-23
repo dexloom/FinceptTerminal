@@ -51,6 +51,7 @@
 #include "screens/fno/FnoScreen.h"
 #include "screens/geopolitics/GeopoliticsScreen.h"
 #include "screens/gov_data/GovDataScreen.h"
+#include "plugins/PluginHost.h"
 #include "screens/info/ContactScreen.h"
 #include "screens/info/HelpScreen.h"
 #include "screens/info/PrivacyScreen.h"
@@ -317,6 +318,8 @@ void WindowFrame::setup_dock_screens() {
     dock_router_->register_factory("privacy", [](QWidget* parent) { return new screens::PrivacyScreen(parent); });
     dock_router_->register_factory("trademarks", [](QWidget* parent) { return new screens::TrademarksScreen(parent); });
     dock_router_->register_factory("help", [](QWidget* parent) { return new screens::HelpScreen(parent); });
+
+    plugins::register_screens(dock_router_); // after the built-in ids, which win
 }
 
 } // namespace fincept
