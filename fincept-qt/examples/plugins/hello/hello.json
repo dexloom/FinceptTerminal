@@ -1,0 +1,17 @@
+{
+    "id": "hello",
+    "name": "Hello",
+    "version": "1.0.0",
+    "api_version": 1,
+    "screens": [
+        {
+            "id": "hello",
+            "title": "Hello Plugin",
+            "menu_group": "Tools",
+            "description": "Sample plugin screen: theme, settings and one HTTP request",
+            "aliases": ["hello"],
+            "keywords": ["sample", "plugin", "example"],
+            "multi_instance": false
+        }
+    ]
+}
