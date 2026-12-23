@@ -57,6 +57,8 @@ QString plugin_held_reason(const HeldScreen& h) {
             return text("The terminal was started without plugins.");
         case PluginState::Changed:
             return text("The plugin file has changed since you enabled it, so it has not been loaded.");
+        case PluginState::Unknown:
+            return text("The list of enabled plugins could not be read, so no plugin has been loaded.");
         case PluginState::Crashed:
             return text("The terminal stopped while loading this plugin, so it has been skipped.");
         default:

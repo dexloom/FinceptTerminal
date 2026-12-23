@@ -11,6 +11,7 @@
 #include "plugins/PluginManager.h"
 #include "plugins/PluginScreens.h"
 #include "plugins/PluginStore.h"
+#include "plugins/FileSecretStore.h"
 #include "screens/common/IStatefulScreen.h"
 #include "storage/cache/TabSessionStore.h"
 #include "storage/sqlite/CacheDatabase.h"
@@ -92,9 +93,11 @@ struct Sandbox {
     QStringList reserved;
     std::function<void()> during_scan;
 
-    Sandbox() { QDir(root.path()).mkdir("plugins"); }
+    Sandbox() {
+        QDir(root.path()).mkdir("plugins");
+        FileSecretStore::use(root.path() + "/secure-store");
+    }
     QString dir() const { return root.path() + "/plugins"; }
-    QString state() const { return root.path() + "/plugin-approvals.json"; }
     QString path(const QString& name) const { return dir() + '/' + name; }
     QString add(const QString& source, const QString& name) {
         if (!QFile::copy(source, path(name)))
@@ -105,7 +108,7 @@ struct Sandbox {
     PluginManager::Config config() {
         PluginManager::Config c;
         c.plugin_dir = dir();
-        c.state_file = state();
+        c.state_dir = root.path();
         c.screen_reserved = [this](const QString& id) {
             if (during_scan)
                 during_scan();
@@ -389,7 +392,7 @@ class TestPluginHost : public QObject {
 
         // Even with a matching approval on record.
         QString error;
-        QVERIFY(write_approvals(box.state(), {{{hello_name(), file_sha256(outside)}}, {}}, &error));
+        QVERIFY(write_approvals({{{hello_name(), file_sha256(outside)}}, {}}, &error));
         manager.load_enabled();
         QVERIFY(manager.loaded_screens().isEmpty());
 
@@ -510,6 +513,83 @@ class TestPluginHost : public QObject {
         QCOMPARE(reportable_stall_where("startup"), QString("startup"));
     }
 
+    void a_file_cannot_forge_an_approval() {
+        Sandbox box;
+        box.add(TST_HELLO_PLUGIN, hello_name());
+        QFile forged(box.root.path() + "/plugin-approvals.json");
+        QVERIFY(forged.open(QIODevice::WriteOnly));
+        forged.write(QStringLiteral("{\"approved\":{\"%1\":\"%2\"}}")
+                         .arg(hello_name(), file_sha256(TST_HELLO_PLUGIN))
+                         .toUtf8());
+        forged.close();
+        PluginManager manager(box.config());
+        manager.load_enabled();
+        QCOMPARE(entry_of(manager.current(), hello_name()).state, PluginState::NeedsApproval);
+        QVERIFY(manager.loaded_screens().isEmpty());
+        // A plugin's own secrets cannot reach the record's key.
+        QVERIFY(!QString(kApprovalsKey).startsWith("plugin:"));
+    }
+
+    void an_unreadable_record_loads_nothing_and_is_not_overwritten() {
+        Sandbox box;
+        box.add(TST_HELLO_PLUGIN, hello_name());
+        QString error;
+        {
+            PluginManager manager(box.config());
+            QVERIFY(manager.enable(entry_of(manager.scan(), hello_name()), &error));
+        }
+        const auto stored = [] { return SecureStorage::instance().read(kApprovalsKey).value; };
+        const QString before = stored();
+        FileSecretStore::failing = true;
+        {
+            PluginManager manager(box.config());
+            manager.load_enabled();
+            const PluginEntry e = entry_of(manager.current(), hello_name());
+            QCOMPARE(e.state, PluginState::Unknown);
+            QVERIFY(manager.loaded_screens().isEmpty());
+            QCOMPARE(manager.held_screens().size(), 1); // the panel is kept
+            QVERIFY(!manager.record_error().isEmpty());
+            QVERIFY(!manager.enable(e, &error));
+            QVERIFY(!manager.disable(hello_name(), &error));
+        }
+        FileSecretStore::failing = false;
+        QCOMPARE(stored(), before);
+        // Damaged is unreadable too, not "nothing approved".
+        QVERIFY(SecureStorage::instance().store(kApprovalsKey, "not json").is_ok());
+        PluginManager manager(box.config());
+        QCOMPARE(entry_of(manager.scan(), hello_name()).state, PluginState::Unknown);
+        QVERIFY(!manager.disable(hello_name(), &error));
+        QCOMPARE(stored(), QString("not json"));
+    }
+
+    void a_crash_is_recorded_once_the_record_can_be_read() {
+        Sandbox box;
+        box.add(TST_CRASHING_PLUGIN, crashing_name());
+        QString error;
+        {
+            PluginManager manager(box.config());
+            QVERIFY(manager.enable(entry_of(manager.scan(), crashing_name()), &error));
+        }
+        QProcess child;
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert("TST_PLUGIN_CRASH", "1");
+        child.setProcessEnvironment(env);
+        child.start(QCoreApplication::applicationFilePath(), {"--load-plugins", box.root.path()});
+        QVERIFY(child.waitForFinished(30000));
+        QCOMPARE(child.exitCode(), 3);
+
+        FileSecretStore::failing = true;
+        {
+            PluginManager manager(box.config());
+            manager.load_enabled();
+            QVERIFY(manager.loaded_screens().isEmpty());
+        }
+        FileSecretStore::failing = false;
+        PluginManager manager(box.config());
+        manager.load_enabled();
+        QCOMPARE(entry_of(manager.current(), crashing_name()).state, PluginState::Crashed);
+    }
+
     void a_built_in_screen_id_is_rejected() {
         Sandbox box;
         box.add(TST_HELLO_PLUGIN, hello_name());
@@ -530,7 +610,7 @@ class TestPluginHost : public QObject {
             QVERIFY2(e.error.contains("also used by"), qPrintable(e.error));
         }
         QString error;
-        QVERIFY(write_approvals(box.state(), {{{"a_" + hello_name(), file_sha256(TST_HELLO_PLUGIN)}}, {}}, &error));
+        QVERIFY(write_approvals({{{"a_" + hello_name(), file_sha256(TST_HELLO_PLUGIN)}}, {}}, &error));
         QCOMPARE(entry_of(manager.scan(), "a_" + hello_name()).state, PluginState::Enabled);
         QCOMPARE(entry_of(manager.scan(), "b_" + hello_name()).state, PluginState::Rejected);
     }
@@ -708,7 +788,8 @@ int main(int argc, char* argv[]) {
         const QString root = QString::fromLocal8Bit(argv[2]);
         PluginManager::Config c;
         c.plugin_dir = root + "/plugins";
-        c.state_file = root + "/plugin-approvals.json";
+        c.state_dir = root;
+        FileSecretStore::use(root + "/secure-store");
         c.make_host = [](const QString& id) { return make_host_services(id, fake_backends(stores, theme)); };
         PluginManager manager(c);
         manager.load_enabled();

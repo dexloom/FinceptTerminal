@@ -4,10 +4,12 @@
 #include "plugins/HostServicesImpl.h"
 #include "plugins/PluginHost.h"
 #include "plugins/PluginStore.h"
+#include "plugins/FileSecretStore.h"
 #include "screens/settings/PluginsSection.h"
 
 #include <QApplication>
 #include <QFile>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTemporaryDir>
@@ -63,7 +65,8 @@ class TestPluginSettings : public QObject {
         QVERIFY(QFile::copy(TST_HELLO_PLUGIN, root.path() + "/plugins/" + name));
         PluginManager::Config config;
         config.plugin_dir = root.path() + "/plugins";
-        config.state_file = root.path() + "/plugin-approvals.json";
+        config.state_dir = root.path();
+        FileSecretStore::use(root.path() + "/secure-store");
         PluginManager manager(config);
         g_manager = &manager;
 
@@ -77,16 +80,29 @@ class TestPluginSettings : public QObject {
         enable->click();
         QVERIFY(box_hidden_);
         QVERIFY(default_is_no_);
-        QVERIFY(read_approvals(config.state_file).approved.isEmpty());
+        QVERIFY(read_approvals().approvals.approved.isEmpty());
 
         answer(QMessageBox::Yes);
         button_of(section, "Enable")->click();
-        QCOMPARE(read_approvals(config.state_file).approved.value(name), file_sha256(TST_HELLO_PLUGIN));
+        QCOMPARE(read_approvals().approvals.approved.value(name), file_sha256(TST_HELLO_PLUGIN));
 
         QPushButton* disable = button_of(section, "Disable");
         QVERIFY(disable);
         disable->click();
-        QVERIFY(read_approvals(config.state_file).approved.isEmpty());
+        QVERIFY(read_approvals().approvals.approved.isEmpty());
+
+        // Unreadable: the section says so and offers nothing to press.
+        FileSecretStore::failing = true;
+        section.hide();
+        section.show();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete); // the old cards
+        QCoreApplication::processEvents();                                   // shows the new ones
+        QVERIFY(!button_of(section, "Enable") && !button_of(section, "Disable"));
+        bool said = false;
+        for (auto* label : section.findChildren<QLabel*>())
+            said = said || (!label->isHidden() && label->text().contains("could not be used"));
+        QVERIFY(said);
+        FileSecretStore::failing = false;
         g_manager = nullptr;
     }
 };

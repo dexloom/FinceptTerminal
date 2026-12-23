@@ -25,13 +25,14 @@ PluginManager::~PluginManager() {
 }
 
 QString PluginManager::marker_path(const QString& file_name) const {
-    return QFileInfo(config_.state_file).absolutePath() + QStringLiteral("/plugin-loading/") + file_name +
+    return config_.state_dir + QStringLiteral("/plugin-loading/") + file_name +
            QStringLiteral(".lock");
 }
 
 QList<PluginEntry> PluginManager::scan() const {
     QList<PluginEntry> out;
-    const Approvals approvals = read_approvals(config_.state_file);
+    const ApprovalRecord record = read_approvals();
+    const Approvals& approvals = record.approvals;
     const QDir dir(config_.plugin_dir);
     // System: broken links are listed (as refused) too.
     const QStringList names = dir.entryList(QDir::Files | QDir::System, QDir::Name);
@@ -65,7 +66,9 @@ QList<PluginEntry> PluginManager::scan() const {
             out << e;
             continue;
         }
-        if (!approvals.approved.contains(name))
+        if (!record.readable)
+            e.state = PluginState::Unknown;
+        else if (!approvals.approved.contains(name))
             e.state = PluginState::NeedsApproval;
         else if (approvals.approved.value(name) != e.sha256)
             e.state = PluginState::Changed;
@@ -114,7 +117,10 @@ void PluginManager::collect_crashes() {
     const QStringList left = markers.entryList({QStringLiteral("*.lock")}, QDir::Files);
     if (left.isEmpty())
         return;
-    Approvals approvals = read_approvals(config_.state_file);
+    const ApprovalRecord record = read_approvals();
+    if (!record.readable)
+        return; // the markers stay until the record can be read
+    Approvals approvals = record.approvals;
     for (const QString& lock_name : left) {
         QLockFile lock(markers.absoluteFilePath(lock_name));
         lock.setStaleLockTime(0); // only a dead owner makes it stale
@@ -128,8 +134,10 @@ void PluginManager::collect_crashes() {
         lock.unlock(); // removes the marker
     }
     QString error;
-    if (!write_approvals(config_.state_file, approvals, &error))
+    if (!write_approvals(approvals, &error)) {
+        record_write_error_ = error;
         LOG_ERROR(kPluginTag, QStringLiteral("Cannot write the plugin record: %1").arg(error));
+    }
 }
 
 void PluginManager::load(PluginEntry& entry) {
@@ -147,7 +155,10 @@ void PluginManager::load(PluginEntry& entry) {
     QString why;
     if (!is_safe_plugin_file(entry.path, config_.plugin_dir, &why))
         return fail(PluginState::Rejected, why);
-    if (file_sha256(entry.path) != read_approvals(config_.state_file).approved.value(entry.file_name))
+    const ApprovalRecord record = read_approvals();
+    if (!record.readable)
+        return fail(PluginState::Unknown, record.error);
+    if (file_sha256(entry.path) != record.approvals.approved.value(entry.file_name))
         return fail(PluginState::Changed, QStringLiteral("The file changed; enable it again to load it."));
 
     try {
@@ -181,6 +192,8 @@ void PluginManager::load_enabled(bool load_nothing) {
     if (load_nothing)
         return;
     for (PluginEntry& e : started_) {
+        if (!record_write_error_.isEmpty() && e.state == PluginState::Enabled)
+            e.state = PluginState::Unknown;
         if (e.state == PluginState::Enabled)
             load(e);
     }
@@ -201,23 +214,38 @@ QList<PluginEntry> PluginManager::current() const {
     return out;
 }
 
+QString PluginManager::record_error() const {
+    const ApprovalRecord record = read_approvals();
+    return record.readable ? record_write_error_ : record.error;
+}
+
 bool PluginManager::enable(const PluginEntry& entry, QString* error) {
     if (entry.state == PluginState::Rejected || entry.sha256.isEmpty()) {
         if (error)
             *error = entry.error;
         return false;
     }
-    Approvals approvals = read_approvals(config_.state_file);
-    approvals.approved.insert(entry.file_name, entry.sha256);
-    approvals.crashed.remove(entry.file_name);
-    return write_approvals(config_.state_file, approvals, error);
+    ApprovalRecord record = read_approvals();
+    if (!record.readable) {
+        if (error)
+            *error = record.error;
+        return false;
+    }
+    record.approvals.approved.insert(entry.file_name, entry.sha256);
+    record.approvals.crashed.remove(entry.file_name);
+    return write_approvals(record.approvals, error);
 }
 
 bool PluginManager::disable(const QString& file_name, QString* error) {
-    Approvals approvals = read_approvals(config_.state_file);
-    approvals.approved.remove(file_name);
-    approvals.crashed.remove(file_name);
-    return write_approvals(config_.state_file, approvals, error);
+    ApprovalRecord record = read_approvals();
+    if (!record.readable) {
+        if (error)
+            *error = record.error;
+        return false;
+    }
+    record.approvals.approved.remove(file_name);
+    record.approvals.crashed.remove(file_name);
+    return write_approvals(record.approvals, error);
 }
 
 QList<ScreenMeta> PluginManager::loaded_screens() const {
@@ -232,7 +260,9 @@ QList<HeldScreen> PluginManager::held_screens() const {
     for (const PluginEntry& e : started_) {
         const bool held = e.state == PluginState::Enabled || e.state == PluginState::Changed ||
                           e.state == PluginState::Crashed || e.state == PluginState::Failed;
-        if (!e.approved || !held)
+        // Unreadable record: which files were approved is not known, so keep every panel.
+        const bool unknown = e.state == PluginState::Unknown;
+        if (!unknown && (!e.approved || !held))
             continue;
         for (const ScreenMeta& s : e.meta.screens)
             out << HeldScreen{s, e.state, e.error};

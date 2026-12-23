@@ -192,7 +192,7 @@ void start(int argc, char* argv[]) {
 
     PluginManager::Config config;
     config.plugin_dir = AppPaths::root() + QStringLiteral("/plugins");
-    config.state_file = AppPaths::root() + QStringLiteral("/plugin-approvals.json");
+    config.state_dir = AppPaths::root();
     config.screen_reserved = plugin_host_screen_reserved;
     config.make_host = [backends = plugin_host_backends()](const QString& id) {
         return make_host_services(id, backends);

@@ -30,6 +30,7 @@ enum class PluginState {
     Enabled,       ///< enabled, not loaded in this run
     Loaded,        ///< running
     Failed,        ///< enabled, but loading it did not work; see error
+    Unknown,       ///< the approval record cannot be read: nothing is loaded
 };
 
 struct PluginEntry {
@@ -59,7 +60,7 @@ class PluginManager {
   public:
     struct Config {
         QString plugin_dir;
-        QString state_file; ///< plugin-approvals.json
+        QString state_dir;  ///< where the crash markers go (plugin-loading/)
         /// True for a screen id the terminal itself answers.
         std::function<bool(const QString&)> screen_reserved;
         std::function<std::unique_ptr<OwnedHostServices>(const QString& plugin_id)> make_host;
@@ -83,6 +84,10 @@ class PluginManager {
     /// Settings section lists.
     QList<PluginEntry> current() const;
 
+    /// Non-empty when the approval record cannot be read or written; enable()
+    /// and disable() then refuse rather than write over it.
+    QString record_error() const;
+
     /// Records the user's approval of exactly `entry.sha256` (what they were
     /// shown). Takes effect at the next start.
     bool enable(const PluginEntry& entry, QString* error);
@@ -103,6 +108,7 @@ class PluginManager {
 
     QString marker_path(const QString& file_name) const;
     void collect_crashes();
+    QString record_write_error_; ///< a crash could not be recorded: nothing loads
     void load(PluginEntry& entry);
 
     Config config_;

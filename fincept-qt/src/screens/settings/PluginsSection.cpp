@@ -48,6 +48,8 @@ QString plugins_section_status(const plugins::PluginEntry& e) {
             return PluginsSection::tr("Loaded");
         case PluginState::Failed:
             return PluginsSection::tr("Failed to load: %1").arg(e.error);
+        case PluginState::Unknown:
+            return PluginsSection::tr("Not loaded: the list of enabled plugins cannot be read.");
     }
     return {};
 }
@@ -106,6 +108,14 @@ void PluginsSection::reload() {
     }
     auto* manager = plugins::manager();
     const auto entries = manager ? manager->current() : QList<plugins::PluginEntry>{};
+    const QString record_error = manager ? manager->record_error() : QString();
+    if (!record_error.isEmpty()) {
+        list_->addWidget(plugins_section_label(
+            tr("The list of enabled plugins could not be used: %1. No plugin is enabled or disabled until it can; "
+               "nothing is overwritten.")
+                .arg(record_error),
+            QString("color:%1;font-weight:700;background:transparent;").arg(ui::colors::WARNING())));
+    }
     if (entries.isEmpty()) {
         list_->addWidget(plugins_section_label(tr("No plugin files found."), label_ss()));
         return;
@@ -127,7 +137,7 @@ void PluginsSection::reload() {
         const bool on = e.state == PluginState::Enabled || e.state == PluginState::Loaded ||
                         e.state == PluginState::Failed;
         // A refused file still on record (two files with one id) can be disabled.
-        if (e.state != PluginState::Rejected || e.approved) {
+        if (record_error.isEmpty() && (e.state != PluginState::Rejected || e.approved)) {
             const bool offer_disable = on || e.state == PluginState::Rejected;
             auto* button = new QPushButton(offer_disable ? tr("Disable") : tr("Enable"));
             button->setStyleSheet(btn_secondary_ss());

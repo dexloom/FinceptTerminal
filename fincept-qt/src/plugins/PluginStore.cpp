@@ -1,12 +1,13 @@
 #include "plugins/PluginStore.h"
 
+#include "storage/secure/SecureStorage.h"
+
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSaveFile>
 
 namespace fincept::plugins {
 
@@ -31,30 +32,30 @@ QJsonObject plugin_store_json(const QHash<QString, QString>& map) {
 
 } // namespace
 
-Approvals read_approvals(const QString& path) {
-    Approvals out;
-    QFile f(path);
-    if (QFileInfo(path).isSymLink() || !f.open(QIODevice::ReadOnly))
+ApprovalRecord read_approvals() {
+    ApprovalRecord out;
+    const SecretRead stored = SecureStorage::instance().read(QString::fromLatin1(kApprovalsKey));
+    if (stored.is_not_found())
         return out;
-    const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
-    out.approved = plugin_store_map(root.value(QLatin1String("approved")).toObject());
-    out.crashed = plugin_store_map(root.value(QLatin1String("crashed")).toObject());
+    const QJsonDocument doc = stored.found() ? QJsonDocument::fromJson(stored.value.toUtf8()) : QJsonDocument();
+    if (!doc.isObject()) {
+        out.readable = false;
+        out.error = stored.found() ? QStringLiteral("the stored record is damaged") : stored.reason();
+        return out;
+    }
+    out.approvals.approved = plugin_store_map(doc.object().value(QLatin1String("approved")).toObject());
+    out.approvals.crashed = plugin_store_map(doc.object().value(QLatin1String("crashed")).toObject());
     return out;
 }
 
-bool write_approvals(const QString& path, const Approvals& approvals, QString* error) {
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    QSaveFile f(path);
+bool write_approvals(const Approvals& approvals, QString* error) {
     const QJsonObject root{{QStringLiteral("approved"), plugin_store_json(approvals.approved)},
                            {QStringLiteral("crashed"), plugin_store_json(approvals.crashed)}};
-    const QByteArray data = QJsonDocument(root).toJson();
-    if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size() || !f.commit()) {
-        if (error)
-            *error = f.errorString();
-        return false;
-    }
-    QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    return true;
+    const auto written = SecureStorage::instance().store_verified(
+        QString::fromLatin1(kApprovalsKey), QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact)));
+    if (written.is_err() && error)
+        *error = QString::fromStdString(written.error());
+    return written.is_ok();
 }
 
 QString file_sha256(const QString& path) {
