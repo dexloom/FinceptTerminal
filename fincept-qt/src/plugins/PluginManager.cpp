@@ -1,6 +1,7 @@
 #include "plugins/PluginManager.h"
 
 #include "core/logging/Logger.h"
+#include "core/telemetry/PluginScreenNames.h"
 #include "plugins/PluginStore.h"
 
 #include <QDir>
@@ -58,6 +59,7 @@ QList<PluginEntry> PluginManager::scan() const {
                 e.error = QStringLiteral("Screen id \"%1\" is already a screen of the terminal.").arg(s.id);
                 break;
             }
+            telemetry::mark_plugin_screen(s.id); // the terminal's own ids are never marked
         }
         if (!e.error.isEmpty()) {
             out << e;
@@ -172,9 +174,12 @@ void PluginManager::load(PluginEntry& entry) {
     }
 }
 
-void PluginManager::load_enabled() {
-    collect_crashes();
+void PluginManager::load_enabled(bool load_nothing) {
+    if (!load_nothing)
+        collect_crashes();
     started_ = scan();
+    if (load_nothing)
+        return;
     for (PluginEntry& e : started_) {
         if (e.state == PluginState::Enabled)
             load(e);
@@ -219,6 +224,19 @@ QList<ScreenMeta> PluginManager::loaded_screens() const {
     QList<ScreenMeta> out;
     for (const Loaded& l : loaded_)
         out += l.entry.meta.screens;
+    return out;
+}
+
+QList<HeldScreen> PluginManager::held_screens() const {
+    QList<HeldScreen> out;
+    for (const PluginEntry& e : started_) {
+        const bool held = e.state == PluginState::Enabled || e.state == PluginState::Changed ||
+                          e.state == PluginState::Crashed || e.state == PluginState::Failed;
+        if (!e.approved || !held)
+            continue;
+        for (const ScreenMeta& s : e.meta.screens)
+            out << HeldScreen{s, e.state, e.error};
+    }
     return out;
 }
 

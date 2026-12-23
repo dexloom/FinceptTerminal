@@ -42,6 +42,13 @@ struct PluginEntry {
     bool approved = false; ///< there is an approval on record for this file name
 };
 
+/// A screen of an approved plugin that is not running: its panels are kept.
+struct HeldScreen {
+    ScreenMeta screen;
+    PluginState state; ///< Enabled here means "started without plugins"
+    QString error;
+};
+
 /// The services object a plugin is given; owned by the manager.
 class OwnedHostServices : public plugin::IHostServices {
   public:
@@ -65,7 +72,12 @@ class PluginManager {
     QList<PluginEntry> scan() const;
 
     /// Once, at start: scan, then load what is enabled and unchanged.
-    void load_enabled();
+    /// `load_nothing` (--no-plugins) only scans.
+    void load_enabled(bool load_nothing = false);
+
+    /// After load_enabled(): the screens of approved files that are not loaded
+    /// (changed, crashed, failed, or started without plugins). Metadata only.
+    QList<HeldScreen> held_screens() const;
 
     /// scan() with this run's outcome (Loaded / Failed) laid over it — what the
     /// Settings section lists.

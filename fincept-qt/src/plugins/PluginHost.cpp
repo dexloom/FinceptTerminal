@@ -8,6 +8,7 @@
 #include "core/logging/Logger.h"
 #include "core/session/ScreenStateManager.h"
 #include "plugins/HostServicesImpl.h"
+#include "plugins/PluginScreens.h"
 #include "screens/common/IStatefulScreen.h"
 #include "storage/repositories/SettingsRepository.h"
 #include "storage/secure/SecureStorage.h"
@@ -15,8 +16,6 @@
 #include "ui/widgets/EmptyState.h"
 
 #include <QCoreApplication>
-#include <QLabel>
-#include <QPointer>
 #include <QVBoxLayout>
 
 namespace fincept::plugins {
@@ -102,43 +101,6 @@ class PluginHostStateView final : public QWidget, public plugin::IStateView {
     std::function<void(bool)> handler_;
 };
 
-/// What the router gets for a plugin screen: a built-in kind of stateful screen
-/// around the plugin's widget.
-class PluginScreenWidget final : public QWidget, public screens::IStatefulScreen {
-  public:
-    PluginScreenWidget(const QString& screen_id, QWidget* parent) : QWidget(parent), id_(screen_id) {
-        auto* layout = new QVBoxLayout(this);
-        layout->setContentsMargins(0, 0, 0, 0);
-        QString error;
-        content_ = g_plugin_manager->create_screen(screen_id, this, &error);
-        if (!content_) {
-            auto* label = new QLabel(error, this);
-            label->setTextFormat(Qt::PlainText);
-            label->setWordWrap(true);
-            label->setAlignment(Qt::AlignCenter);
-            content_ = label;
-        }
-        layout->addWidget(content_);
-    }
-    void restore_state(const QVariantMap& state) override {
-        if (auto* s = qobject_cast<plugin::IPluginScreen*>(content_.data()))
-            s->restore_state(state);
-    }
-    QVariantMap save_state() const override {
-        auto* s = qobject_cast<plugin::IPluginScreen*>(content_.data());
-        return s ? s->save_state() : QVariantMap{};
-    }
-    QString state_key() const override { return id_; }
-    int state_version() const override {
-        auto* s = qobject_cast<plugin::IPluginScreen*>(content_.data());
-        return s ? s->state_version() : 1;
-    }
-
-  private:
-    QString id_;
-    QPointer<QWidget> content_;
-};
-
 HostBackends plugin_host_backends() {
     using plugin::Stored;
     static PluginHostTheme theme;
@@ -179,12 +141,8 @@ HostBackends plugin_host_backends() {
         return done(SecureStorage::instance().remove(key), error);
     };
     b.state_changed = [](QWidget* w) {
-        for (; w; w = w->parentWidget()) {
-            if (auto* screen = dynamic_cast<PluginScreenWidget*>(w)) {
-                ScreenStateManager::instance().notify_changed(screen);
-                return;
-            }
-        }
+        if (auto* screen = dynamic_cast<screens::IStatefulScreen*>(plugin_screen_containing(w)))
+            ScreenStateManager::instance().notify_changed(screen);
     };
     b.log = [](plugin::LogLevel level, const QString& id, const QString& message) {
         const QString line = id + QStringLiteral(": ") + message;
@@ -210,9 +168,13 @@ HostBackends plugin_host_backends() {
 /// Screen ids the terminal answers itself: everything command search or the
 /// router's title table knows, and the aliases.
 bool plugin_host_screen_reserved(const QString& id) {
-    // Screens of loaded plugins are in the same tables by now; they are not the terminal's.
+    // Plugin screens, loaded or held, are in the same tables by now; they are not the terminal's.
     for (const ScreenMeta& s : g_plugin_manager->loaded_screens()) {
         if (s.id == id)
+            return false;
+    }
+    for (const HeldScreen& h : g_plugin_manager->held_screens()) {
+        if (h.screen.id == id)
             return false;
     }
     return screen_alias::is_alias(id) || id == QLatin1String("chat_mode") ||
@@ -237,17 +199,21 @@ void start(int argc, char* argv[]) {
     };
     // Never destroyed: plugins hold pointers into it until the process ends.
     g_plugin_manager = new PluginManager(std::move(config));
-    if (g_plugins_disabled) {
+    if (g_plugins_disabled)
         LOG_INFO("Plugins", "Started without plugins");
-        return;
-    }
     // Metadata is checked before loading, so the reserved ids above are the
     // terminal's alone: plugin screens are added to the tables only now.
-    g_plugin_manager->load_enabled();
+    g_plugin_manager->load_enabled(g_plugins_disabled);
     for (const ScreenMeta& s : g_plugin_manager->loaded_screens()) {
         command::seed::add_screen({s.id, s.title, s.aliases, s.keywords, s.description});
         if (s.multi_instance)
             dock_instance::plugin_multi_instance_types() << s.id;
+    }
+    // Held screens get a title for their tab, not a menu or search entry.
+    for (const HeldScreen& h : g_plugin_manager->held_screens()) {
+        command::seed::add_screen_title(h.screen.id, h.screen.title);
+        if (h.screen.multi_instance)
+            dock_instance::plugin_multi_instance_types() << h.screen.id;
     }
 }
 
@@ -262,14 +228,10 @@ bool disabled_for_this_run() {
 void register_screens(DockScreenRouter* router) {
     if (!g_plugin_manager || !router)
         return;
-    const QStringList taken = router->all_screen_ids();
-    for (const ScreenMeta& s : g_plugin_manager->loaded_screens()) {
-        if (taken.contains(s.id)) {
-            LOG_WARN("Plugins", QStringLiteral("Screen id already registered, plugin screen skipped: %1").arg(s.id));
-            continue;
-        }
-        router->register_factory(s.id, [id = s.id](QWidget* parent) { return new PluginScreenWidget(id, parent); });
-    }
+    register_plugin_screens(*g_plugin_manager, router->all_screen_ids(),
+                            [router](const QString& id, std::function<QWidget*(QWidget*)> factory) {
+                                router->register_factory(id, std::move(factory));
+                            });
 }
 
 void append_menu(QMenu* root, const std::function<QMenu*(const QString&)>& add_submenu,

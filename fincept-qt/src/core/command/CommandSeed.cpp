@@ -632,7 +632,16 @@ QList<ScreenInfo>& cs_added_screens() {
     return list;
 }
 
+QHash<QString, QString>& cs_added_titles() {
+    static QHash<QString, QString> titles;
+    return titles;
+}
+
 } // namespace
+
+void add_screen_title(const QString& id, const QString& title) {
+    cs_added_titles().insert(id, title);
+}
 
 void add_screen(const ScreenInfo& screen) {
     cs_added_screens().append(screen);
@@ -653,7 +662,7 @@ QString screen_title(const QString& id) {
     for (const ScreenInfo& s : std::as_const(cs_added_screens()))
         if (s.id == id)
             return s.title;
-    return {};
+    return cs_added_titles().value(id);
 }
 
 QList<CommandItem> screen_items() {

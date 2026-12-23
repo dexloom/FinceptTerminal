@@ -1223,7 +1223,8 @@ fincept_add_test(tst_tickerall_symbols
 # Plugin loader (src/plugins): metadata rules, approval by SHA-256, link refusal,
 # crash skip, key namespacing, plugin screen ids in command search, and a real
 # load of the sample plugin, built here from its own CMakeLists against the API
-# headers only. ADS: a saved layout naming a screen whose plugin is gone.
+# headers only. ADS: a saved layout naming a screen whose plugin is gone, or is not
+# loaded (placeholder), with the saved screen state in the real store.
 add_subdirectory("${PROJECT_SOURCE_DIR}/examples/plugins/hello" "${CMAKE_CURRENT_BINARY_DIR}/hello_plugin")
 add_library(tst_crashing_plugin MODULE plugins/CrashingPlugin.cpp)
 target_include_directories(tst_crashing_plugin PRIVATE "${PROJECT_SOURCE_DIR}/src/plugin_api")
@@ -1236,10 +1237,19 @@ fincept_add_test(tst_plugin_host
     "${PROJECT_SOURCE_DIR}/src/plugins/PluginMetadata.cpp"
     "${PROJECT_SOURCE_DIR}/src/plugins/PluginStore.cpp"
     "${PROJECT_SOURCE_DIR}/src/plugins/PluginManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/telemetry/PluginScreenNames.cpp"
     "${PROJECT_SOURCE_DIR}/src/plugins/HostServicesImpl.cpp"
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginScreens.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/session/ScreenStateManager.h"
+    "${PROJECT_SOURCE_DIR}/src/core/session/ScreenStateManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/storage/cache/TabSessionStore.cpp"
+    "${PROJECT_SOURCE_DIR}/src/storage/sqlite/CacheDatabase.cpp"
+    "${PROJECT_SOURCE_DIR}/src/storage/sqlite/SqliteSupport.cpp"
     "${PROJECT_SOURCE_DIR}/src/core/command/CommandSeed.cpp"
     "${PROJECT_SOURCE_DIR}/src/core/logging/Logger.cpp")
-target_link_libraries(tst_plugin_host PRIVATE Qt6::Widgets Qt6::Network Qt6::Concurrent qtadvanceddocking-qt6)
+target_link_libraries(tst_plugin_host PRIVATE Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Sql qtadvanceddocking-qt6)
+# ScreenStateManager.h names QTimer without including it (the app gets it from elsewhere).
+target_precompile_headers(tst_plugin_host PRIVATE <QTimer>)
 add_dependencies(tst_plugin_host fincept_hello tst_crashing_plugin)
 target_compile_definitions(tst_plugin_host PRIVATE
     TST_HELLO_PLUGIN="$<TARGET_FILE:fincept_hello>"
@@ -1255,6 +1265,7 @@ fincept_add_test(tst_plugin_settings
     "${PROJECT_SOURCE_DIR}/src/plugins/PluginMetadata.cpp"
     "${PROJECT_SOURCE_DIR}/src/plugins/PluginStore.cpp"
     "${PROJECT_SOURCE_DIR}/src/plugins/PluginManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/telemetry/PluginScreenNames.cpp"
     "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.h"
     "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp"
     "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemePalettes.cpp"

@@ -12,8 +12,9 @@ namespace {
 constexpr int kPluginMetaMaxText = 200;
 constexpr int kPluginMetaMaxList = 32;
 
+/// '<' is dropped: these reach menus and tab titles, which would render markup.
 QString plugin_meta_text(const QJsonObject& o, const char* key) {
-    return o.value(QLatin1String(key)).toString().simplified().left(kPluginMetaMaxText);
+    return o.value(QLatin1String(key)).toString().remove(QLatin1Char('<')).simplified().left(kPluginMetaMaxText);
 }
 
 QStringList plugin_meta_words(const QJsonObject& o, const char* key) {

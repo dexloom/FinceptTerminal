@@ -4,9 +4,16 @@
 
 #include "app/DockInstanceGuard.h"
 #include "core/command/CommandSeed.h"
+#include "core/identity/Uuid.h"
+#include "core/session/ScreenStateManager.h"
+#include "core/telemetry/PluginScreenNames.h"
 #include "plugins/HostServicesImpl.h"
 #include "plugins/PluginManager.h"
+#include "plugins/PluginScreens.h"
 #include "plugins/PluginStore.h"
+#include "screens/common/IStatefulScreen.h"
+#include "storage/cache/TabSessionStore.h"
+#include "storage/sqlite/CacheDatabase.h"
 
 #include <QApplication>
 #include <QFile>
@@ -133,6 +140,50 @@ void append_byte(const QString& path) {
 QJsonObject metadata(const QString& iid, const QJsonObject& meta) {
     return {{"IID", iid}, {"MetaData", meta}};
 }
+
+/// One start of the terminal, as far as plugin panels go: a manager, the
+/// factories the router would get, a dock manager, and the router's two rules —
+/// only a panel with a factory is prepared before a layout restore, and only an
+/// IStatefulScreen is restored and saved.
+struct Run {
+    PluginManager manager;
+    QHash<QString, std::function<QWidget*(QWidget*)>> factories;
+    QWidget window;
+    ads::CDockManager dock{&window};
+    PanelInstanceId uuid = PanelInstanceId::from_name(QStringLiteral("w0:hello"));
+    QWidget* screen = nullptr;
+
+    explicit Run(Sandbox& box, bool without_plugins = false) : manager(box.config()) {
+        manager.load_enabled(without_plugins);
+        register_plugin_screens(manager, {"dashboard"}, [this](const QString& id, auto f) { factories[id] = f; });
+    }
+    ads::CDockWidget* panel(const QString& id) {
+        auto* w = new ads::CDockWidget(&dock, id);
+        w->setObjectName(id);
+        w->setWidget(new QWidget);
+        return w;
+    }
+    void prepare() {
+        dock.addDockWidget(ads::LeftDockWidgetArea, panel("dashboard"));
+        if (factories.contains("hello"))
+            dock.addDockWidget(ads::RightDockWidgetArea, panel("hello"));
+    }
+    screens::IStatefulScreen* open_hello() {
+        screen = factories.value("hello")(&window);
+        auto* stateful = dynamic_cast<screens::IStatefulScreen*>(screen);
+        if (stateful)
+            ScreenStateManager::instance().restore_by_uuid(stateful, uuid.to_string(), true);
+        return stateful;
+    }
+    void quit() {
+        if (auto* stateful = dynamic_cast<screens::IStatefulScreen*>(screen))
+            ScreenStateManager::instance().save_now_by_uuid_sync(stateful, uuid.to_string());
+    }
+    QString text(const char* name) const {
+        auto* label = screen ? screen->findChild<QLabel*>(name) : nullptr;
+        return label ? label->text() : QString();
+    }
+};
 QJsonObject good_meta() {
     return {{"id", "demo"},
             {"name", "Demo"},
@@ -199,6 +250,10 @@ class TestPluginHost : public QObject {
         meta["screens"] = QJsonArray{screen, screen};
         QVERIFY(!parse_metadata(metadata(FINCEPT_PLUGIN_IID, meta), &m, &error));
         QVERIFY2(error.contains("twice"), qPrintable(error));
+        meta = good_meta();
+        meta["name"] = "<b>Bold</b>"; // menus and tab titles must not get markup
+        QVERIFY(parse_metadata(metadata(FINCEPT_PLUGIN_IID, meta), &m, &error));
+        QVERIFY(!m.name.contains('<'));
     }
 
     void a_new_plugin_is_listed_but_not_loaded() {
@@ -349,6 +404,112 @@ class TestPluginHost : public QObject {
 #endif
     }
 
+    void a_changed_plugin_keeps_its_panel_and_saved_state() {
+        QTemporaryDir db;
+        QVERIFY(CacheDatabase::instance().open(db.filePath("cache.db")).is_ok());
+        Sandbox box;
+        box.add(TST_HELLO_PLUGIN, hello_name());
+        QString error;
+        {
+            PluginManager manager(box.config());
+            QVERIFY(manager.enable(entry_of(manager.scan(), hello_name()), &error));
+        }
+        const QString url = QStringLiteral("http://example.invalid/kept");
+        const auto row = [](const PanelInstanceId& uuid) {
+            return TabSessionStore::instance().load_screen_state_row_by_uuid(uuid.to_string(), 1).value();
+        };
+        QByteArray layout;
+        QString written_at;
+        {
+            Run run(box);
+            run.prepare();
+            QVERIFY(run.open_hello());
+            run.screen->findChild<QLineEdit*>("helloUrl")->setText(url);
+            run.quit();
+            layout = run.dock.saveState();
+            const auto saved = row(run.uuid);
+            QVERIFY(saved.found);
+            QCOMPARE(saved.state.value("url").toString(), url);
+            written_at = saved.updated_at;
+        }
+
+        append_byte(box.path(hello_name())); // an update of the plugin
+        {
+            Run run(box);
+            QCOMPARE(entry_of(run.manager.current(), hello_name()).state, PluginState::Changed);
+            QVERIFY(run.manager.loaded_screens().isEmpty());
+            run.prepare();
+            QVERIFY(run.dock.restoreState(layout));
+            QVERIFY(run.dock.findDockWidget("hello") && !run.dock.findDockWidget("hello")->isClosed());
+            QVERIFY(!run.open_hello()); // the placeholder is not stateful
+            QVERIFY(run.text("pluginPlaceholderReason").contains("changed"));
+            QVERIFY(run.text("pluginPlaceholderAction").contains("Settings > Plugins"));
+            for (auto* label : run.screen->findChildren<QLabel*>())
+                QCOMPARE(label->textFormat(), Qt::PlainText);
+            run.quit();
+            layout = run.dock.saveState();
+            QCOMPARE(row(run.uuid).state.value("url").toString(), url);
+            QCOMPARE(row(run.uuid).updated_at, written_at);
+            // Re-approved in Settings; it takes effect at the next start.
+            QVERIFY(run.manager.enable(entry_of(run.manager.current(), hello_name()), &error));
+        }
+        {
+            Run run(box);
+            QCOMPARE(entry_of(run.manager.current(), hello_name()).state, PluginState::Loaded);
+            run.prepare();
+            QVERIFY(run.dock.restoreState(layout));
+            QVERIFY(!run.dock.findDockWidget("hello")->isClosed());
+            QVERIFY(run.open_hello());
+            QCOMPARE(run.screen->findChild<QLineEdit*>("helloUrl")->text(), url);
+        }
+        CacheDatabase::instance().shutdown();
+    }
+
+    void which_files_keep_a_panel() {
+        Sandbox box;
+        box.add(TST_HELLO_PLUGIN, hello_name());
+        QString error;
+        QVERIFY(Run(box).factories.isEmpty()); // never approved
+        QVERIFY(Run(box, true).factories.isEmpty());
+        {
+            PluginManager manager(box.config());
+            QVERIFY(manager.enable(entry_of(manager.scan(), hello_name()), &error));
+        }
+        {
+            Run run(box, true); // --no-plugins
+            QVERIFY(run.manager.loaded_screens().isEmpty());
+            QVERIFY(!run.open_hello());
+            QVERIFY(run.text("pluginPlaceholderReason").contains("without plugins"));
+        }
+        {
+            box.reserved << "hello"; // clash rules apply to placeholders too
+            QVERIFY(Run(box, true).factories.isEmpty());
+            box.reserved.clear();
+        }
+        {
+            PluginManager manager(box.config());
+            QVERIFY(manager.disable(hello_name(), &error));
+        }
+        QVERIFY(Run(box).factories.isEmpty()); // disabled by the user
+        QVERIFY(QFile::remove(box.path(hello_name())));
+        QVERIFY(Run(box).factories.isEmpty()); // gone
+    }
+
+    void plugin_screens_are_reported_under_one_key() {
+        Sandbox box;
+        box.add(TST_HELLO_PLUGIN, hello_name());
+        PluginManager manager(box.config());
+        manager.scan(); // not even approved
+        using fincept::telemetry::reportable_screen_id;
+        using fincept::telemetry::reportable_stall_where;
+        QCOMPARE(reportable_screen_id("hello"), QString("plugin"));
+        QCOMPARE(reportable_screen_id("hello#dup2"), QString("plugin"));
+        QCOMPARE(reportable_stall_where("screen=hello"), QString("plugin"));
+        QCOMPARE(reportable_screen_id("watchlist#dup3"), QString("watchlist"));
+        QCOMPARE(reportable_stall_where("screen=dashboard"), QString("dashboard"));
+        QCOMPARE(reportable_stall_where("startup"), QString("startup"));
+    }
+
     void a_built_in_screen_id_is_rejected() {
         Sandbox box;
         box.add(TST_HELLO_PLUGIN, hello_name());
@@ -394,6 +555,7 @@ class TestPluginHost : public QObject {
         next.load_enabled();
         QCOMPARE(entry_of(next.current(), crashing_name()).state, PluginState::Crashed);
         QVERIFY(next.loaded_screens().isEmpty());
+        QCOMPARE(next.held_screens().size(), 1); // its panel is kept
 
         // Still skipped the start after, until the user enables it again.
         PluginManager later(box.config());

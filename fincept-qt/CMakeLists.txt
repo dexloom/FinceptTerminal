@@ -2623,6 +2623,8 @@ set(APP_SOURCES
     src/plugins/PluginManager.cpp
     src/plugins/HostServicesImpl.cpp
     src/plugins/PluginHost.cpp
+    src/plugins/PluginScreens.cpp
+    src/core/telemetry/PluginScreenNames.cpp
     src/screens/settings/PluginsSection.cpp
 )
 
@@ -2633,6 +2635,8 @@ set_source_files_properties(
     src/plugins/PluginManager.cpp
     src/plugins/HostServicesImpl.cpp
     src/plugins/PluginHost.cpp
+    src/plugins/PluginScreens.cpp
+    src/core/telemetry/PluginScreenNames.cpp
     src/screens/settings/PluginsSection.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE
 )
