@@ -177,11 +177,16 @@ class ILog {
 // ── Loading / empty / error state ────────────────────────────────────────────
 
 /// The terminal's own "loading / nothing here / could not load" pane.
+/// The blocks drawn under a loading caption, like the layout that is coming.
+enum class LoadingShape { Result, Table, Chart, Cards, Text, Form, List };
+
 class IStateView {
   public:
     /// The pane to put in a layout. Destroying it destroys this object.
     virtual QWidget* widget() = 0;
-    virtual void show_loading(const QString& title) = 0;
+    /// `message` is a sentence under the title (what takes long); empty = none.
+    virtual void show_loading(const QString& title, const QString& message = {},
+                              LoadingShape shape = LoadingShape::Result) = 0;
     virtual void show_empty(const QString& title, const QString& message) = 0;
     /// A message with up to two buttons (empty label = no button). `details`
     /// (a raw server message) is folded away.

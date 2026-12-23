@@ -1280,6 +1280,26 @@ add_dependencies(tst_plugin_settings fincept_hello)
 target_compile_definitions(tst_plugin_settings PRIVATE TST_HELLO_PLUGIN="$<TARGET_FILE:fincept_hello>")
 set_tests_properties(tst_plugin_settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The state pane a plugin gets (IStateView): the real ui::EmptyState behind it.
+fincept_add_test(tst_plugin_state_view
+    tst_plugin_state_view.cpp
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginStateView.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/EmptyState.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/EmptyState.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/LoadingSkeleton.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/LoadingSkeleton.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/AutoLoadPolicy.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/Requirements.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemePalettes.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeRestyle.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/logging/Logger.cpp")
+target_link_libraries(tst_plugin_state_view PRIVATE Qt6::Widgets Qt6::Concurrent)
+target_include_directories(tst_plugin_state_view BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/stubs")
+set_tests_properties(tst_plugin_state_view PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # One target that builds every suite and nothing of the app:
 #   cmake --build <build> --target fincept_unit_tests && ctest --test-dir <build>
 # (CI uses this, so a new suite is picked up without touching the workflow.)
