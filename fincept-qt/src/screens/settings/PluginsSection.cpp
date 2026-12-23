@@ -112,7 +112,8 @@ void PluginsSection::reload() {
     }
     for (const plugins::PluginEntry& e : entries) {
         auto* card = new QFrame;
-        card->setFrameShape(QFrame::StyledPanel);
+        card->setObjectName(QStringLiteral("pluginCard")); // the theme draws no frame of its own
+        card->setStyleSheet(QString("QFrame#pluginCard{border:1px solid %1;}").arg(ui::colors::BORDER_MED()));
         auto* row = new QHBoxLayout(card);
         auto* text = new QVBoxLayout;
         const QString name = e.meta.name.isEmpty() ? e.file_name : e.meta.name;
