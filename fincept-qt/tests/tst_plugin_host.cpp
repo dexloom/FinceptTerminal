@@ -677,9 +677,9 @@ class TestPluginHost : public QObject {
         QVERIFY(stores.settings.contains("plugin.one.url"));
 
         // A key that spells another plugin's or the terminal's name stays inside.
-        stores.secrets.insert("defi_server_token", "terminal");
+        stores.secrets.insert("terminal_token", "terminal");
         stores.settings.insert("general.language", "en");
-        QCOMPARE(two->secrets().read("defi_server_token").status, Stored::Status::Missing);
+        QCOMPARE(two->secrets().read("terminal_token").status, Stored::Status::Missing);
         QCOMPARE(two->secrets().read("plugin:one:token").status, Stored::Status::Missing);
         QCOMPARE(two->settings().read("general.language").status, Stored::Status::Missing);
         QVERIFY(two->settings().write("general.language", "xx"));
