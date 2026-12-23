@@ -424,7 +424,7 @@
    "category": "Crypto & DeFi",
    "title": "DeFi Data Server (local)",
    "name": "data_defi",
-   "desc": "On-chain DeFi data from your own local DeFi data server, which must be running: Uniswap and Curve pools, liquidity and swap quotes, hourly and daily history of Uniswap pools and of Aave V3 and Morpho markets, Aave V3 reserves, Morpho markets and vaults, borrowers by health factor, and wallet positions.",
+   "desc": "On-chain DeFi data from your own local DeFi data server, which must be running: Uniswap and Curve pools, liquidity and swap quotes, hourly and daily history of Uniswap pools and of Aave V3 and Morpho markets, Aave V3 and V4 reserves, Morpho markets and vaults, borrowers by health factor (also live), and wallet positions.",
    "key_required": false,
    "key_note": "No API key, but needs the local DeFi data server (default port 8090; FINCEPT_DEFI_URL to change, FINCEPT_DEFI_TOKEN if it asks for a bearer token - both read from the environment).",
    "env_keys": [],
@@ -438,6 +438,7 @@
     "liquidity",
     "quotes",
     "aave_reserves",
+    "aave_v4_reserves",
     "morpho_markets",
     "morpho_market",
     "morpho_vaults",
@@ -464,7 +465,7 @@
     "pool_history": "<pool_id> [--from=T] [--to=T] [--interval=1h|1d]",
     "aave_history": "<asset> [--from=T] [--to=T] [--interval=1h|1d]",
     "morpho_history": "<market_id> [--from=T] [--to=T] [--interval=1h|1d]",
-    "borrowers": "<aave-v3|morpho> [limit] [--sort=hf|debt|debt_usd] [--max_hf=X] [--min_debt=X] [--min_debt_usd=X] [--bad_debt=include|exclude] [--abandoned=include|exclude] [--market=ID] [--build=yes]"
+    "borrowers": "<aave-v3|aave-v4|morpho> [limit] [--sort=hf|debt|debt_usd] [--max_hf=X] [--min_debt=X] [--min_debt_usd=X] [--bad_debt=include|exclude] [--abandoned=include|exclude] [--market=ID] [--build=yes] [--live]"
    },
    "default_command": "chains",
    "ttl_sec": 12,
@@ -743,6 +744,24 @@
       "kind": "string",
       "help": "asset address; default every reserve"
      },
+     {
+      "name": "chain",
+      "required": false,
+      "default": 1,
+      "kind": "int",
+      "help": "chain id",
+      "named": true
+     },
+     {
+      "name": "block",
+      "required": false,
+      "default": "",
+      "kind": "string",
+      "help": "latest, finalized, block number or 0x-hex; default latest",
+      "named": true
+     }
+    ],
+    "aave_v4_reserves": [
      {
       "name": "chain",
       "required": false,
@@ -1109,6 +1128,7 @@
       "kind": "enum",
       "choices": [
        "aave-v3",
+       "aave-v4",
        "morpho"
       ],
       "help": "lending protocol"
@@ -1186,7 +1206,7 @@
       "required": false,
       "default": "",
       "kind": "string",
-      "help": "Morpho only: 64-hex market id",
+      "help": "Morpho: 64-hex market id; Aave v4: a spoke address",
       "named": true
      },
      {
@@ -1199,6 +1219,18 @@
        "yes"
       ],
       "help": "yes allows the long first build of the server's borrower index",
+      "named": true
+     },
+     {
+      "name": "live",
+      "required": false,
+      "default": "no",
+      "kind": "enum",
+      "choices": [
+       "no",
+       "yes"
+      ],
+      "help": "yes brings the positions to the latest block, with an audit against the contracts",
       "named": true
      },
      {

@@ -1,6 +1,7 @@
 """
 Local DeFi Data Server Fetcher
-Uniswap and Curve pools, liquidity, quotes and history, Aave V3 and Morpho lending and borrowers, wallet positions -
+Uniswap and Curve pools, liquidity, quotes and history, Aave V3, Aave V4 and Morpho lending and borrowers, wallet
+positions -
 from your own DeFi data server.
 No API key required, but the local server must be running (FINCEPT_DEFI_URL, optional FINCEPT_DEFI_TOKEN).
 
@@ -26,6 +27,7 @@ Required arguments come first, so a common call stays short. --chain (default 1)
                                                       raw integer amounts, comma-separated; a Curve pool
                                                       with more than 2 coins needs --token_out
     aave_reserves [asset]
+    aave_v4_reserves                                  Aave v4 (Ethereum): the reserves of every spoke
     morpho_markets [limit] [offset] [--loan=A] [--collateral=A] [--listed=true|false]
     morpho_market <market_id>
     morpho_vaults [limit] [offset] [--asset=A]
@@ -38,9 +40,9 @@ Required arguments come first, so a common call stays short. --chain (default 1)
                                                       rates, utilisation and totals. T: unix seconds or ISO date
                                                       (UTC). Default the last 7 days by 1h; at most 31 days (1h)
                                                       or 92 days (1d). An hour without a swap has no price
-    borrowers <aave-v3|morpho> [limit] [--sort=hf|debt|debt_usd] [--max_hf=X] [--min_debt=X]
+    borrowers <aave-v3|aave-v4|morpho> [limit] [--sort=hf|debt|debt_usd] [--max_hf=X] [--min_debt=X]
               [--min_debt_usd=X] [--bad_debt=include|exclude] [--abandoned=include|exclude] [--market=ID]
-              [--build=yes]
+              [--build=yes] [--live]
                                                       default: by health factor, small debts left out. --min_debt is
                                                       in USD (Aave) or the loan token (Morpho: needs --market, as
                                                       does --sort=debt). Across Morpho markets compare in USD with
@@ -49,7 +51,11 @@ Required arguments come first, so a common call stays short. --chain (default 1)
                                                       abandoned markets (full for long: debts on paper). Morpho
                                                       only: debt_usd, min_debt_usd, abandoned, market.
                                                       --build=yes: allow the job that first builds the server's
-                                                      borrower index (long, many node requests)
+                                                      borrower index (long, many node requests).
+                                                      --live: positions brought to the latest block, with an
+                                                      audit against the contracts (the first call may be a job).
+                                                      Aave v4: a row is a wallet in one spoke, --market is a
+                                                      spoke's address (see aave_v4_reserves)
 
 pool_history, aave_history, morpho_history and borrowers may need a server job. The command waits for it
 up to --wait=SECONDS (default 60, 0..90); if it is not done, the answer is an error that names the job and
@@ -79,7 +85,7 @@ DEFAULT_WAIT_S = 60  # for a server job, counted from the start of the command
 MAX_WAIT_S = 90
 RUN_BUDGET_S = 110  # the terminal stops a connector at 120 s
 
-_BORROWER_INDEX = {"aave-v3": "aave-v3-borrowers", "morpho": "morpho-borrowers"}
+_BORROWER_INDEX = {"aave-v3": "aave-v3-borrowers", "aave-v4": "aave-v4-borrowers", "morpho": "morpho-borrowers"}
 _DYNAMIC_FEE = 0x800000  # a v4 pool key's fee when each swap has its own
 
 START_HINT = ("Start it from the loom_pro checkout: copy config.defi.example.toml to config.toml and run "
@@ -708,6 +714,22 @@ def cmd_aave_reserves(args, opts):
     return _result(body, rows, pool=(d.get("market") or {}).get("pool"))
 
 
+def cmd_aave_v4_reserves(args, opts):
+    body = _chain_get(opts, "lending/aave-v4/reserves", HEAVY_TIMEOUT_S)
+    rows = []
+    for spoke in body["data"]["spokes"]:
+        for r in spoke.get("reserves") or []:
+            row = {"spoke_name": spoke.get("name"), "spoke": spoke.get("spoke"), "symbol": r.get("symbol"),
+                   "asset": r.get("underlying"), "price_usd": (r.get("price") or {}).get("value"),
+                   "borrow_apy_pct": _pct((r.get("borrow") or {}).get("apy")),
+                   "collateral_factor_pct": _bps((r.get("config") or {}).get("collateral_factor_bps")),
+                   "borrowable": r.get("borrowable"), "paused": r.get("paused"), "frozen": r.get("frozen")}
+            _amount(row, "supplied", r.get("supplied"))
+            _amount(row, "borrowed", r.get("debt"))
+            rows.append(row)
+    return _result(body, rows)
+
+
 def _market_row(m):
     state = m.get("state") or {}
     rates = m.get("rates") or {}
@@ -1075,6 +1097,8 @@ def _check_built(opts, protocol):
 
 def _borrower_row(b, morpho, unit):
     row = {"user": b.get("user")}
+    if b.get("spoke"):
+        row.update({"spoke_name": b.get("spoke_name"), "spoke": b.get("spoke")})
     if not morpho:
         row.update({"health_factor": b.get("hf"), "bad_debt": b.get("bad_debt"),
                     f"debt{unit}": b.get("debt_value"), f"collateral{unit}": b.get("collateral_value"),
@@ -1115,14 +1139,23 @@ def _left_out(cut):
     return "left out: " + "; ".join(parts) if parts else None
 
 
+def _live_note(live):
+    """The audit of a live answer, in words."""
+    audit = live.get("audit") or {}
+    return (f"live: {audit.get('checked')} accounts checked against the contracts, "
+            f"{len(audit.get('mismatches') or [])} mismatches ({audit.get('mismatches_total')} since the snapshot at block "
+            f"{live.get('snapshot_block')})")
+
+
 def cmd_borrowers(args, opts):
     protocol = args[0]
     if protocol not in _BORROWER_INDEX:
-        raise Failure("Invalid protocol: expected aave-v3 or morpho", "bad_args")
+        raise Failure("Invalid protocol: expected aave-v3, aave-v4 or morpho", "bad_args")
     limit = _arg(args, 1)
     params = {"limit": _uint(limit, "limit") if limit else None}
     for name, choices in (("sort", ("hf", "debt", "debt_usd")), ("bad_debt", ("include", "exclude")),
-                          ("abandoned", ("include", "exclude")), ("build", ("yes", "no"))):
+                          ("abandoned", ("include", "exclude")), ("build", ("yes", "no")),
+                          ("live", ("yes", "no"))):
         if opts.get(name) and opts[name] not in choices:
             raise Failure(f"Invalid --{name}: expected {' or '.join(choices)}", "bad_args")
     params.update({name: opts.get(name) or None for name in ("sort", "bad_debt", "abandoned")})
@@ -1132,9 +1165,13 @@ def cmd_borrowers(args, opts):
             raise Failure(f"Invalid --{name}: expected a non-negative number", "bad_args")
         params[name] = value or None
     market = opts.get("market")
-    if market and not _HASH.match(market):
+    if market and protocol == "aave-v4":
+        _address(market, "--market (a spoke)")
+    elif market and not _HASH.match(market):
         raise Failure("Invalid --market: expected 0x followed by 64 hex characters", "bad_args")
     params["market"] = market or None
+    live = opts.get("live") == "yes"
+    params["live"] = "true" if live else None
     _check_built(opts, protocol)
     body = _job_get(opts, f"lending/{protocol}/borrowers", **params)
     d = body["data"]
@@ -1146,7 +1183,12 @@ def cmd_borrowers(args, opts):
               "without a price" if morpho else
               "debt_usd and collateral_usd are US dollars" if unit else
               "debt and collateral are in the market's base currency")
-    return _result(body, rows, protocol=d.get("protocol"), market_id=d.get("market"), values=values,
+    info = d.get("live")
+    note = None
+    if live:
+        note = _live_note(info) if info else "this server has no live view: the ranking is not live"
+    return _result(body, rows, protocol=d.get("protocol"), market_id=d.get("market"), spoke=d.get("spoke"),
+                   values=values, live=info, live_note=note,
                    matching=d.get("matching"), debtors=d.get("debtors"), bad_debtors=d.get("bad_debtors"),
                    accounts_indexed=d.get("accounts_indexed"), accounts_read=d.get("accounts_read"),
                    unreadable=d.get("unreadable"),
@@ -1172,6 +1214,7 @@ COMMANDS = {
                   "liquidity <pool_id> [range_pct] [bins] [--token_in=A] [--token_out=A] [--sizes_pct=P]"),
     "quotes": (cmd_quotes, 3, None, ("token_out",), "quotes <pool_id> <token_in> <amounts> [--token_out=A]"),
     "aave_reserves": (cmd_aave_reserves, 0, 1, (), "aave_reserves [asset]"),
+    "aave_v4_reserves": (cmd_aave_v4_reserves, 0, 0, (), "aave_v4_reserves"),
     "morpho_markets": (cmd_morpho_markets, 0, 2, ("loan", "collateral", "listed"),
                        "morpho_markets [limit] [offset] [--loan=A] [--collateral=A] [--listed=true|false]"),
     "morpho_market": (cmd_morpho_market, 1, 1, (), "morpho_market <market_id>"),
@@ -1185,10 +1228,10 @@ COMMANDS = {
     "morpho_history": (cmd_morpho_history, 1, 1, ("from", "to", "interval", "wait"),
                        "morpho_history <market_id> [--from=T] [--to=T] [--interval=1h|1d] [--wait=S]"),
     "borrowers": (cmd_borrowers, 1, 2, ("sort", "max_hf", "min_debt", "min_debt_usd", "bad_debt", "abandoned",
-                                        "market", "build", "wait"),
-                  "borrowers <aave-v3|morpho> [limit] [--sort=hf|debt|debt_usd] [--max_hf=X] [--min_debt=X] "
+                                        "market", "build", "live", "wait"),
+                  "borrowers <aave-v3|aave-v4|morpho> [limit] [--sort=hf|debt|debt_usd] [--max_hf=X] [--min_debt=X] "
                   "[--min_debt_usd=X] [--bad_debt=include|exclude] [--abandoned=include|exclude] [--market=ID] "
-                  "[--build=yes] [--wait=S]"),
+                  "[--build=yes] [--live] [--wait=S]"),
 }
 
 
@@ -1203,6 +1246,9 @@ def _parse_options(args, allowed):
         name, sep, value = item[2:].partition("=")
         if name not in allowed:
             raise Failure(f"Unknown option --{name}", "bad_args")
+        if name == "live" and not sep:  # a flag; "--live yes" and "--live no" work too
+            following = args[args.index(item) + 1:][:1]
+            value, sep = (next(items), "=") if following in (["yes"], ["no"]) else ("yes", "=")
         opts[name] = value if sep else next(items, "")
     return positional, opts
 
