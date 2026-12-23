@@ -1,0 +1,89 @@
+{
+ "chain": 1,
+ "block": 26689687,
+ "block_hash": "0xbd623a89d03cbf8352f0a9d08831cbee2d77738f15e92b179965e1b3074fd037",
+ "ts": 1797987659,
+ "age_s": 10,
+ "cached": false,
+ "source": "catchup",
+ "data": {
+  "protocol": "aave-v4",
+  "complete_to_block": 26689687,
+  "index_block": 26689593,
+  "accounts_indexed": 6378,
+  "accounts_read": 0,
+  "unreadable": 0,
+  "debtors": 3457,
+  "matching": 2843,
+  "bad_debtors": 0,
+  "filter": {
+   "unit": "usd",
+   "min_debt": 100.0,
+   "default": true,
+   "excluded": 614,
+   "excluded_bad_debt": 0
+  },
+  "borrowers": [
+   {
+    "user": "0xd185e7fafa5d75c7fcb3ff0844fe4c307d8fd57a",
+    "spoke": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+    "spoke_name": "Main",
+    "collateral": "4861627543365",
+    "debt": "4083394628370",
+    "health_factor": "1000091225093717066",
+    "collateral_value": 48616.27543365,
+    "debt_value": 40833.9462837,
+    "hf": 1.000091225093717,
+    "bad_debt": false
+   },
+   {
+    "user": "0x40534e513df8277870b81e97b5107b3f39de4f15",
+    "spoke": "0xbf10bdfe177de0336afd7fccf80a904e15386219",
+    "spoke_name": "EtherFi e-Mode",
+    "collateral": "57882430736137",
+    "debt": "55218315163158",
+    "health_factor": "1001075842130967879",
+    "collateral_value": 578824.30736137,
+    "debt_value": 552183.15163158,
+    "hf": 1.001075842130968,
+    "bad_debt": false
+   },
+   {
+    "user": "0x4cd76521f616db4d6978a4a80aeb77ccc9e890ec",
+    "spoke": "0xe1900480ac69f0b296841cd01cc37546d92f35cd",
+    "spoke_name": "Lido e-Mode",
+    "collateral": "218353946536",
+    "debt": "208280752975",
+    "health_factor": "1001187176271389533",
+    "collateral_value": 2183.53946536,
+    "debt_value": 2082.80752975,
+    "hf": 1.0011871762713895,
+    "bad_debt": false
+   },
+   {
+    "user": "0xb49e0ca065e4bb2fef4c3eb98dc658094d4b0492",
+    "spoke": "0xbf10bdfe177de0336afd7fccf80a904e15386219",
+    "spoke_name": "EtherFi e-Mode",
+    "collateral": "126946718706738",
+    "debt": "121075366667026",
+    "health_factor": "1001311164296094573",
+    "collateral_value": 1269467.18706738,
+    "debt_value": 1210753.66667026,
+    "hf": 1.0013111642960946,
+    "bad_debt": false
+   }
+  ],
+  "live": {
+   "snapshot_block": 26689435,
+   "refreshed": 0,
+   "unfinalized": 4,
+   "refresh_ms": 1521,
+   "audit": {
+    "checked": 50,
+    "mismatches": [],
+    "checked_total": 300,
+    "mismatches_total": 0
+   }
+  }
+ }
+}

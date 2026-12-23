@@ -272,9 +272,17 @@ struct Wallet {
     QVector<WalletSection> sections;
 };
 
+/// One Aave v4 spoke: a market of its own, with its own health factor per wallet.
+struct AaveSpoke {
+    QString address;
+    QString name;
+};
+
 struct Borrower {
     QString user;
     QString market; ///< Morpho only
+    QString spoke;  ///< Aave v4 only: the spoke's address ...
+    QString spoke_name; ///< ... and its name
     OptNum health_factor;
     OptNum collateral_value; ///< Aave: USD; Morpho: in the market's loan token
     OptNum debt_value;
@@ -287,12 +295,28 @@ struct Borrower {
     bool abandoned = false; ///< false also when the server does not know
 };
 
+/// What a live ranking says beside its rows: the server's positions brought to the head, and a sample
+/// of them compared with the contracts.
+struct LiveInfo {
+    OptNum snapshot_block;
+    OptNum refreshed;   ///< accounts read again for this answer
+    OptNum unfinalized; ///< accounts read again if the block is dropped
+    OptNum refresh_ms;
+    OptNum checked; ///< accounts compared at this block
+    int mismatches = 0;
+    int unresolved = 0; ///< of those, still different after reading the position again
+    QStringList mismatched; ///< the accounts' wallets
+    OptNum checked_total; ///< since the first snapshot
+    OptNum mismatches_total;
+};
+
 /// A ranking of debtors, or (202) the job that is still building it.
 struct Borrowers {
     bool pending = false;
     qint64 job_id = 0;
     QString protocol;
     QString market;
+    std::optional<LiveInfo> live; ///< unset: not a live answer (also from servers without the live view)
     OptNum index_block;
     OptNum debtors;
     OptNum matching;

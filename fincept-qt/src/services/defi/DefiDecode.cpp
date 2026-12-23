@@ -547,6 +547,18 @@ bool pool_is_empty(const Pool& pool) {
     return (!r0.isEmpty() && is_zero_raw(r0)) || (!r1.isEmpty() && is_zero_raw(r1));
 }
 
+QVector<AaveSpoke> decode_spokes(const QJsonValue& data) {
+    QVector<AaveSpoke> out;
+    const QJsonArray spokes = data.toObject().value("spokes").toArray();
+    for (const QJsonValue& value : spokes) {
+        const QJsonObject o = value.toObject();
+        const AaveSpoke spoke{o.value("spoke").toString(), o.value("name").toString()};
+        if (!spoke.address.isEmpty())
+            out.push_back(spoke);
+    }
+    return out;
+}
+
 Borrowers decode_borrowers(const QJsonValue& data) {
     const QJsonObject o = data.toObject();
     Borrowers out;
@@ -567,11 +579,34 @@ Borrowers decode_borrowers(const QJsonValue& data) {
     out.excluded_unpriced = defi_num(filter.value("excluded_unpriced"));
     out.excluded_abandoned = defi_num(filter.value("excluded_abandoned"));
     out.filter_default = filter.value("default").toBool(true);
+    if (o.value("live").isObject()) {
+        const QJsonObject live = o.value("live").toObject();
+        const QJsonObject audit = live.value("audit").toObject();
+        LiveInfo info;
+        info.snapshot_block = defi_num(live.value("snapshot_block"));
+        info.refreshed = defi_num(live.value("refreshed"));
+        info.unfinalized = defi_num(live.value("unfinalized"));
+        info.refresh_ms = defi_num(live.value("refresh_ms"));
+        info.checked = defi_num(audit.value("checked"));
+        info.checked_total = defi_num(audit.value("checked_total"));
+        info.mismatches_total = defi_num(audit.value("mismatches_total"));
+        const QJsonArray mismatches = audit.value("mismatches").toArray();
+        for (const QJsonValue& value : mismatches) {
+            const QJsonObject m = value.toObject();
+            ++info.mismatches;
+            info.unresolved += !m.value("resolved_by_reread").toBool();
+            if (const QString user = m.value("user").toString(); !user.isEmpty())
+                info.mismatched << user;
+        }
+        out.live = info;
+    }
     for (const QJsonValue& value : o.value("borrowers").toArray()) {
         const QJsonObject row = value.toObject();
         Borrower b;
         b.user = row.value("user").toString();
         b.market = row.value("market").toString();
+        b.spoke = row.value("spoke").toString();
+        b.spoke_name = row.value("spoke_name").toString();
         b.health_factor = defi_num(row.value("hf"));
         b.collateral_value = defi_num(row.value("collateral_value"));
         b.debt_value = defi_num(row.value("debt_value"));

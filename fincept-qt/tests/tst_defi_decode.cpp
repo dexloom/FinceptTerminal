@@ -237,6 +237,39 @@ class TstDefiDecode : public QObject {
         QVERIFY(!newer.rows.at(0).health_factor.has_value());
     }
 
+    void aave_v4_rows_and_spokes() {
+        const Borrowers b = decode_borrowers(data_of("borrowers_v4_live"));
+        QCOMPARE(b.protocol, QString("aave-v4"));
+        QCOMPARE(b.rows.size(), 4);
+        QCOMPARE(b.rows.at(0).spoke_name, QString("Main"));
+        QVERIFY(b.rows.at(0).spoke.startsWith("0x94e7"));
+        QVERIFY(b.rows.at(0).market.isEmpty());
+        const auto spokes = decode_spokes(data_of("reserves_v4"));
+        QCOMPARE(spokes.size(), 6);
+        QCOMPARE(spokes.at(0).name, QString("Main"));
+        QCOMPARE(spokes.at(0).address, b.rows.at(0).spoke);
+    }
+
+    void live_answers_and_their_audit() {
+        const Borrowers b = decode_borrowers(data_of("borrowers_v4_live"));
+        QVERIFY(b.live.has_value());
+        QVERIFY(b.live->snapshot_block && *b.live->snapshot_block > 0);
+        QCOMPARE(*b.live->checked, 50.0);
+        QCOMPARE(b.live->mismatches, 0);
+        // An older server, and any ordinary ranking, says nothing of it.
+        QVERIFY(!decode_borrowers(data_of("borrowers_aave")).live.has_value());
+        const QJsonObject mismatch{{"user", "0xab"}, {"resolved_by_reread", false}};
+        const QJsonObject mended{{"user", QJsonValue()}, {"resolved_by_reread", true}};
+        const Borrowers bad = decode_borrowers(QJsonObject{
+            {"live", QJsonObject{{"audit", QJsonObject{{"checked", 50},
+                                                       {"mismatches", QJsonArray{mismatch, mended}},
+                                                       {"mismatches_total", 3}}}}}});
+        QCOMPARE(bad.live->mismatches, 2);
+        QCOMPARE(bad.live->unresolved, 1);
+        QCOMPARE(bad.live->mismatched, QStringList({"0xab"}));
+        QCOMPARE(*bad.live->mismatches_total, 3.0);
+    }
+
     void job_tickets_and_jobs() {
         qint64 id = 0;
         QVERIFY(decode_job_ticket(QJsonObject{{"job_id", 7}, {"status", "/defi/v1/jobs/7"}}, &id));

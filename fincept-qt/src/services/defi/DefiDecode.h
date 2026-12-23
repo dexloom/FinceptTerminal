@@ -24,6 +24,8 @@ Pool decode_pool(const QJsonObject& o);
 LiquidityMap decode_liquidity(const QJsonValue& data);
 QuoteResult decode_quotes(const QJsonValue& data);
 QVector<AaveReserve> decode_reserves(const QJsonValue& data);
+/// The spokes of `/lending/aave-v4/reserves` (their reserves are not read).
+QVector<AaveSpoke> decode_spokes(const QJsonValue& data);
 MorphoMarketPage decode_markets(const QJsonValue& data);
 MorphoVaultPage decode_vaults(const QJsonValue& data);
 Wallet decode_wallet(const QJsonValue& data);
