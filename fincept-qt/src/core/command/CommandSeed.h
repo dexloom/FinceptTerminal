@@ -30,6 +30,11 @@ struct ScreenInfo {
     QString description; ///< translated, plain words
 };
 
+/// A screen that is not in the built-in table (a plugin's): listed after the built-in ones.
+/// GUI thread, before the search box is built.
+void add_screen(const ScreenInfo& screen);
+/// A title only, for screen_title(): no search entry (a plugin screen that is not loaded).
+void add_screen_title(const QString& id, const QString& title);
 /// Every screen the router registers, plus "chat_mode" (a window mode the app opens by screen id).
 QList<ScreenInfo> screens();
 /// Translated title of a screen id ("" when unknown).

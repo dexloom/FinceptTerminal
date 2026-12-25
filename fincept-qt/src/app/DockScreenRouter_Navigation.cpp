@@ -128,6 +128,8 @@ void DockScreenRouter::navigate(const QString& id, bool exclusive) {
         ensure_dup_factory(id);
         if (!factories_.contains(id) && !screens_.contains(id)) {
             LOG_WARN("DockRouter", "Unknown screen: " + id);
+            // Not a screen here (say, of a plugin that is gone): its name stays out of stall reports.
+            debug::UiStallMonitor::set_context(QStringLiteral("screen=unknown"));
             return;
         }
         dw = create_dock_widget(id);

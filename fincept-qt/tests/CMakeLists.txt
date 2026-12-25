@@ -1220,6 +1220,86 @@ fincept_add_test(tst_equity_financials_analytics
 fincept_add_test(tst_tickerall_symbols
     tst_tickerall_symbols.cpp)
 
+# Plugin loader (src/plugins): metadata rules, approval by SHA-256, link refusal,
+# crash skip, key namespacing, plugin screen ids in command search, and a real
+# load of the sample plugin, built here from its own CMakeLists against the API
+# headers only. ADS: a saved layout naming a screen whose plugin is gone, or is not
+# loaded (placeholder), with the saved screen state in the real store.
+add_subdirectory("${PROJECT_SOURCE_DIR}/examples/plugins/hello" "${CMAKE_CURRENT_BINARY_DIR}/hello_plugin")
+add_library(tst_crashing_plugin MODULE plugins/CrashingPlugin.cpp)
+target_include_directories(tst_crashing_plugin PRIVATE "${PROJECT_SOURCE_DIR}/src/plugin_api")
+target_link_libraries(tst_crashing_plugin PRIVATE Qt6::Core Qt6::Widgets)
+set_target_properties(tst_crashing_plugin PROPERTIES AUTOMOC ON UNITY_BUILD OFF)
+
+find_package(Qt6 ${_FINCEPT_QT_VER_ARGS} REQUIRED COMPONENTS Network Widgets)
+fincept_add_test(tst_plugin_host
+    tst_plugin_host.cpp
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginMetadata.cpp"
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginStore.cpp"
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/telemetry/PluginScreenNames.cpp"
+    "${PROJECT_SOURCE_DIR}/src/storage/secure/SecureStorage.cpp"
+    "${PROJECT_SOURCE_DIR}/src/plugins/HostServicesImpl.cpp"
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginScreens.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/session/ScreenStateManager.h"
+    "${PROJECT_SOURCE_DIR}/src/core/session/ScreenStateManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/storage/cache/TabSessionStore.cpp"
+    "${PROJECT_SOURCE_DIR}/src/storage/sqlite/CacheDatabase.cpp"
+    "${PROJECT_SOURCE_DIR}/src/storage/sqlite/SqliteSupport.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/command/CommandSeed.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/logging/Logger.cpp")
+target_link_libraries(tst_plugin_host PRIVATE Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Sql qtadvanceddocking-qt6)
+# ScreenStateManager.h names QTimer without including it (the app gets it from elsewhere).
+target_precompile_headers(tst_plugin_host PRIVATE <QTimer>)
+add_dependencies(tst_plugin_host fincept_hello tst_crashing_plugin)
+target_compile_definitions(tst_plugin_host PRIVATE
+    TST_HELLO_PLUGIN="$<TARGET_FILE:fincept_hello>"
+    TST_CRASHING_PLUGIN="$<TARGET_FILE:tst_crashing_plugin>")
+set_tests_properties(tst_plugin_host PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Settings > Plugins (the approval control): hidden from agents, confirmed before
+# recording. Real section and theme; PluginHost's two accessors are in the test.
+fincept_add_test(tst_plugin_settings
+    tst_plugin_settings.cpp
+    "${PROJECT_SOURCE_DIR}/src/screens/settings/PluginsSection.h"
+    "${PROJECT_SOURCE_DIR}/src/screens/settings/PluginsSection.cpp"
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginMetadata.cpp"
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginStore.cpp"
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/telemetry/PluginScreenNames.cpp"
+    "${PROJECT_SOURCE_DIR}/src/storage/secure/SecureStorage.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemePalettes.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeRestyle.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/logging/Logger.cpp")
+target_link_libraries(tst_plugin_settings PRIVATE Qt6::Widgets Qt6::Concurrent)
+target_include_directories(tst_plugin_settings BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/stubs")
+add_dependencies(tst_plugin_settings fincept_hello)
+target_compile_definitions(tst_plugin_settings PRIVATE TST_HELLO_PLUGIN="$<TARGET_FILE:fincept_hello>")
+set_tests_properties(tst_plugin_settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The state pane a plugin gets (IStateView): the real ui::EmptyState behind it.
+fincept_add_test(tst_plugin_state_view
+    tst_plugin_state_view.cpp
+    "${PROJECT_SOURCE_DIR}/src/plugins/PluginStateView.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/EmptyState.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/EmptyState.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/LoadingSkeleton.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/LoadingSkeleton.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/AutoLoadPolicy.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/widgets/Requirements.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.h"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeManager.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemePalettes.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/ThemeRestyle.cpp"
+    "${PROJECT_SOURCE_DIR}/src/ui/theme/Theme.cpp"
+    "${PROJECT_SOURCE_DIR}/src/core/logging/Logger.cpp")
+target_link_libraries(tst_plugin_state_view PRIVATE Qt6::Widgets Qt6::Concurrent)
+target_include_directories(tst_plugin_state_view BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/stubs")
+set_tests_properties(tst_plugin_state_view PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # One target that builds every suite and nothing of the app:
 #   cmake --build <build> --target fincept_unit_tests && ctest --test-dir <build>
 # (CI uses this, so a new suite is picked up without touching the workflow.)

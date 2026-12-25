@@ -1,0 +1,7 @@
+{
+    "id": "crashing",
+    "name": "Crashing",
+    "version": "1.0.0",
+    "api_version": 1,
+    "screens": [{ "id": "crashing", "title": "Crashing" }]
+}

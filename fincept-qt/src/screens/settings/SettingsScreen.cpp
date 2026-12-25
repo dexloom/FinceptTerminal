@@ -20,6 +20,7 @@
 #include "screens/settings/LoggingSection.h"
 #include "screens/settings/McpServersSection.h"
 #include "screens/settings/NotificationsSection.h"
+#include "screens/settings/PluginsSection.h"
 #include "screens/settings/ProfilesSection.h"
 #include "screens/settings/PythonEnvSection.h"
 #include "screens/settings/SecuritySection.h"
@@ -72,6 +73,7 @@ QString settings_scr_source_key(const QString& section_id) {
         {QStringLiteral("python_env"), QStringLiteral("Python Env")},
         {QStringLiteral("storage"), QStringLiteral("Storage & Cache")},
         {QStringLiteral("cloud_sync"), QStringLiteral("Cloud Sync")},
+        {QStringLiteral("plugins"), QStringLiteral("Plugins")},
     };
     return kIds.value(section_id.trimmed().toLower());
 }
@@ -153,7 +155,7 @@ SettingsScreen::SettingsScreen(QWidget* parent) : QWidget(parent) {
     // One factory per stack index. Used at construction AND by the language-
     // change rebuild path so we don't hardcode the type list twice.
     section_factories_.clear();
-    section_factories_.resize(18);
+    section_factories_.resize(19);
     section_factories_[0] = [] { return new CredentialsSection; };
     section_factories_[1] = [] { return new AppearanceSection; };
     section_factories_[2] = [] { return new NotificationsSection; };
@@ -172,6 +174,7 @@ SettingsScreen::SettingsScreen(QWidget* parent) : QWidget(parent) {
     section_factories_[15] = [] { return new CloudSyncSection; };
     section_factories_[16] = [] { return new AgentConnectSection; };
     section_factories_[17] = [] { return settings_scr_make_format_section(); };
+    section_factories_[18] = [] { return new PluginsSection; };
 
     // Empty placeholders; the real section replaces its placeholder on first
     // visit (ensure_section_built).
@@ -277,6 +280,7 @@ SettingsScreen::SettingsScreen(QWidget* parent) : QWidget(parent) {
     make_btn(QStringLiteral("Storage & Cache"), 3,
              QStringLiteral("disk database sqlite sql console query cache clear delete data danger zone workspaces "
                             "logs reset ui state wipe"));
+    make_btn(QStringLiteral("Plugins"), 18, QStringLiteral("plugin plugins addon extension enable disable"));
     make_btn(QStringLiteral("Cloud Sync"), 15,
              QStringLiteral("backup sync account devices domains credits cloud watchlists notes portfolios reports "
                             "workflows dashboard preferences notebooks upload merge"));

@@ -6,6 +6,7 @@
 #include "core/config/AppPaths.h"
 #include "core/logging/Logger.h"
 #include "core/telemetry/ClientInfo.h"
+#include "core/telemetry/PluginScreenNames.h"
 #include "core/telemetry/UsageScrub.h"
 #include "network/http/HttpClient.h"
 
@@ -121,7 +122,7 @@ QJsonObject ur_issue_json(const UrIssue& i) {
 
 /// "<base>#dup<N>" panels are the same screen.
 QString ur_screen_key(const QString& screen_id) {
-    return scrub_label(screen_id.section(QLatin1Char('#'), 0, 0), 64);
+    return scrub_label(reportable_screen_id(screen_id), 64); // plugin screens: one fixed key
 }
 
 qint64 ur_now_ms() {
@@ -252,9 +253,7 @@ void UsageReporter::note_issue(const QString& kind, const QString& where, const 
 void UsageReporter::note_ui_stall(const QString& context, qint64 duration_ms) {
     if (!g_ur_running.load(std::memory_order_acquire))
         return;
-    QString where = context;
-    if (where.startsWith(QLatin1String("screen=")))
-        where = where.mid(7).section(QLatin1Char('#'), 0, 0);
+    const QString where = reportable_stall_where(context);
     const char* bucket = duration_ms < 250    ? "<250ms"
                          : duration_ms < 500  ? "250-500ms"
                          : duration_ms < 1000 ? "0.5-1s"

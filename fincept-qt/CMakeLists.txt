@@ -2617,6 +2617,30 @@ set(APP_SOURCES
     src/app/TerminalShell.cpp
     src/app/MonitorPickerDialog.cpp
     src/app/SecureStoreBlockedView.cpp
+    # Plugin loader (src/plugin_api is what plugins build against).
+    src/plugins/PluginMetadata.cpp
+    src/plugins/PluginStore.cpp
+    src/plugins/PluginManager.cpp
+    src/plugins/HostServicesImpl.cpp
+    src/plugins/PluginHost.cpp
+    src/plugins/PluginScreens.cpp
+    src/plugins/PluginStateView.cpp
+    src/core/telemetry/PluginScreenNames.cpp
+    src/screens/settings/PluginsSection.cpp
+)
+
+# Kept out of the unity batches, so adding them re-batches nothing.
+set_source_files_properties(
+    src/plugins/PluginMetadata.cpp
+    src/plugins/PluginStore.cpp
+    src/plugins/PluginManager.cpp
+    src/plugins/HostServicesImpl.cpp
+    src/plugins/PluginHost.cpp
+    src/plugins/PluginScreens.cpp
+    src/plugins/PluginStateView.cpp
+    src/core/telemetry/PluginScreenNames.cpp
+    src/screens/settings/PluginsSection.cpp
+    PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE
 )
 
 # All screen files compiled individually — they have local statics/functions that
