@@ -760,7 +760,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
         QString stop_reason = rj["stop_reason"].toString();
 
         // Check for tool_use blocks
-        if (stop_reason == "tool_use") {
+        if (stop_reason == "tool_use" && !detail::t_text_only) {
             LOG_DEBUG(kLlmSvcTag, "Anthropic requested tool_use");
 
             // Build follow-up messages: original + assistant turn + tool results
@@ -908,7 +908,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
                 }
             }
 
-            if (has_function_calls) {
+            if (has_function_calls && !detail::t_text_only) {
                 LOG_DEBUG(kLlmSvcTag, "Gemini requested function call(s)");
                 // ── Multi-round tool loop ──
                 // Gemini's multi-turn contract: user → model(functionCall parts)
@@ -1092,7 +1092,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
             QJsonObject msg = choices[0].toObject()["message"].toObject();
             QJsonArray tcs = msg["tool_calls"].toArray();
 
-            if (!tcs.isEmpty()) {
+            if (!tcs.isEmpty() && !detail::t_text_only) {
                 LOG_DEBUG(kLlmSvcTag, QString("LLM requested %1 tool calls").arg(tcs.size()));
 
                 QJsonArray loop_msgs;
@@ -1159,7 +1159,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
     // structured tool_calls field. Instead they emit tool invocations as
     // XML or custom markup in the text response. Detect these patterns and
     // execute the tools, then ask the LLM to summarize the results.
-    if (!resp.content.isEmpty()) {
+    if (!resp.content.isEmpty() && !detail::t_text_only) {
         LOG_DEBUG(kLlmSvcTag, logf("Checking response for text-based tool calls", {{"chars", resp.content.size()}}));
         auto text_tool_result = try_extract_and_execute_text_tool_calls(resp.content, user_message, url, hdr);
         if (text_tool_result.has_value()) {
@@ -1460,7 +1460,7 @@ LlmResponse LlmService::do_streaming_request(const QString& user_message,
                 // Some providers stream tool calls as XML/text markup — detect, suppress output, fall back to
                 // do_request. Patterns covered: <tool_call>, </tool_call>, <minimax:tool_call>, <invoke name=,
                 // ```tool_call code fences, and bare `minimax:tool_call ... /minimax:tool_call`.
-                if (!tool_call_detected) {
+                if (!tool_call_detected && !detail::t_text_only) {
                     static const QRegularExpression rx_text_tool(
                         QStringLiteral("<\\s*/?\\s*(?:\\w+\\s*:\\s*)?tool_call\\b"
                                        "|<\\s*invoke\\s+name="
@@ -1646,8 +1646,11 @@ LlmResponse LlmService::chat(const QString& user_message, const std::vector<Conv
     LlmResponse resp;
     ConfigSnapshot cfg;
     detail::ReasoningEffortGuard effort_guard(route.effort);
+    detail::TextOnlyGuard text_only_guard(route.text_only);
     for (;;) {
         cfg = snapshot_for(chain[idx], feature);
+        if (route.system_prompt)
+            cfg.system_prompt = *route.system_prompt;
         LlmService request;
         request.adopt_config_snapshot(cfg);
         resp = request.do_request(user_message, trimmed);
@@ -1758,13 +1761,20 @@ void LlmService::chat_streaming(const QString& user_message, const std::vector<C
         return true;
     }();
     // Skip on_chunk if LlmService dies before the chunk arrives.
-    if (!chat_session_id.isEmpty())
+    const bool announce = !chat_session_id.isEmpty() && !route.text_only;
+    if (announce)
         emit request_started(chat_session_id, user_message);
-    StreamCallback guarded_chunk = [self, on_chunk, stream_id, stream_topic, chat_session_id](const QString& chunk,
-                                                                                               bool done) {
+    // Counted as waiting from now, not from when a pool thread picks it up: a
+    // cancel in between would find no such request and it would be sent.
+    if (!chat_session_id.isEmpty()) {
+        QMutexLocker lock(&mutex_);
+        ++session_lane_waiters_[chat_session_id];
+    }
+    StreamCallback guarded_chunk = [self, on_chunk, stream_id, stream_topic, chat_session_id, announce](
+                                       const QString& chunk, bool done) {
         if (!self)
             return;
-        if (!chat_session_id.isEmpty() && !chunk.isEmpty())
+        if (announce && !chunk.isEmpty())
             emit self->request_chunk(chat_session_id, chunk);
         // A tool call starting ("Opening equity_research AAPL"): the header names the step.
         // Completion records on the same channel carry a 0x1F field separator and are skipped.
@@ -1788,10 +1798,12 @@ void LlmService::chat_streaming(const QString& user_message, const std::vector<C
     };
     (void)QtConcurrent::run(
         &llm_svc_request_pool(), [self, chain, feature, behaviour, user_message, history_copy, guarded_chunk, policy,
-                                  chat_session_id, effort = route.effort]() {
+                                  chat_session_id, effort = route.effort, system_prompt = route.system_prompt,
+                                  text_only = route.text_only]() {
             if (!self)
                 return;
             detail::ReasoningEffortGuard effort_guard(effort);
+            detail::TextOnlyGuard text_only_guard(text_only);
             // In flight from here until this worker returns, whichever way it leaves.
             struct ActivityMark {
                 QPointer<LlmService> svc;
@@ -1826,7 +1838,6 @@ void LlmService::chat_streaming(const QString& user_message, const std::vector<C
             std::optional<detail::CancelScope> cancel_scope;
             if (session_lane) {
                 QMutexLocker lock(&self->mutex_);
-                ++self->session_lane_waiters_[chat_session_id];
                 while (self->session_lane_busy_ && !self->session_lane_cancelled_.contains(chat_session_id))
                     self->session_lane_cv_.wait(&self->mutex_);
                 if (--self->session_lane_waiters_[chat_session_id] <= 0)
@@ -1879,6 +1890,8 @@ void LlmService::chat_streaming(const QString& user_message, const std::vector<C
             ConfigSnapshot cfg;
             for (;;) {
                 cfg = self->snapshot_for(chain[idx], feature);
+                if (system_prompt)
+                    cfg.system_prompt = *system_prompt;
                 LlmService request;
                 request.adopt_config_snapshot(cfg);
                 resp = request.do_streaming_request(user_message, trimmed_history, tracked_chunk);

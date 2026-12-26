@@ -402,7 +402,8 @@ LlmResponse LlmService::fincept_submit_poll(const QString& prompt, QJsonArray* o
     if (!detail::t_reasoning_effort.isEmpty())
         submit_body["effort"] = detail::t_reasoning_effort;
     // The server adds its fixed description of the terminal as the model's system prompt.
-    submit_body["context"] = QStringLiteral("terminal");
+    if (!detail::t_text_only)
+        submit_body["context"] = QStringLiteral("terminal");
 
     auto hdr = get_headers();
     const QString fincept_base = fincept::AppConfig::instance().api_base_url();
