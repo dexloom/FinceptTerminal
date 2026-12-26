@@ -3,6 +3,7 @@
 #include "app/DockInstanceGuard.h"
 #include "app/DockScreenRouter.h"
 #include "app/ScreenAliases.h"
+#include "auth/AuthManager.h"
 #include "core/command/CommandSeed.h"
 #include "core/config/AppPaths.h"
 #include "core/logging/Logger.h"
@@ -11,11 +12,15 @@
 #include "plugins/PluginScreens.h"
 #include "plugins/PluginStateView.h"
 #include "screens/common/IStatefulScreen.h"
+#include "services/llm/LlmService.h"
+#include "services/llm/ModelRouter.h"
+#include "services/llm/ProviderCatalog.h"
 #include "storage/repositories/SettingsRepository.h"
 #include "storage/secure/SecureStorage.h"
 #include "ui/theme/Theme.h"
 
 #include <QCoreApplication>
+#include <QUuid>
 
 namespace fincept::plugins {
 
@@ -60,6 +65,101 @@ class PluginHostTheme final : public plugin::ITheme {
                          [fn = std::move(fn)](const ui::ThemeTokens&) { fn(); });
     }
 };
+
+// ── plugin::IAgent: one request to the terminal's AI model ───────────────────
+
+/// Codex's chat call keeps a shell (in a read-only sandbox), so it is not "no
+/// tools" and never answers a plugin.
+constexpr const char* kPluginHostNoHarness = "codex";
+
+/// Who would answer: AI Chat's model, as the user chose it. `left_out` says that
+/// the user's first choice was passed over for the reason above.
+ai_chat::ModelChoice plugin_host_agent_choice(bool* left_out = nullptr) {
+    const auto chain =
+        ai_chat::ModelRouter::instance().resolve_chain(QString::fromLatin1(ai_chat::kFeatureAiChat));
+    for (const ai_chat::ModelChoice& choice : chain) {
+        if (choice.harness_id != QLatin1String(kPluginHostNoHarness)) {
+            if (left_out)
+                *left_out = chain.first().harness_id == QLatin1String(kPluginHostNoHarness);
+            return choice;
+        }
+    }
+    ai_chat::ModelChoice fincept;
+    fincept.label = QStringLiteral("Fincept LLM");
+    return fincept;
+}
+
+bool plugin_host_agent_available(QString* why_not) {
+    const auto no = [why_not](const QString& why) {
+        if (why_not)
+            *why_not = why;
+        return false;
+    };
+    const ai_chat::ModelChoice choice = plugin_host_agent_choice();
+    if (choice.is_fincept()) {
+        const auto& auth = auth::AuthManager::instance();
+        if (!auth.is_authenticated() || auth.fincept_api_key().isEmpty())
+            return no(QStringLiteral("Sign in to your Fincept account, or choose another model in Settings > LLM "
+                                     "Configuration."));
+    } else if (!choice.is_harness() &&
+               ai_chat::ProviderCatalog::is_blocked(choice.provider,
+                                                    choice.profile_id.isEmpty()
+                                                        ? ai_chat::LlmService::instance().active_base_url()
+                                                        : QString())) {
+        return no(QStringLiteral("No usable AI model is configured: choose one in Settings > LLM Configuration."));
+    }
+    return true;
+}
+
+QString plugin_host_agent_model() {
+    return plugin_host_agent_available(nullptr) ? plugin_host_agent_choice().label : QString();
+}
+
+/// One plain request: no tools, no history, no memory, and the plugin's
+/// instructions as the whole system prompt. It takes a chat session id of its own
+/// only to be cancellable.
+std::function<void()> plugin_host_agent_start(const plugin::AgentRequest& request,
+                                              std::function<void(const plugin::AgentReply&)> done) {
+    using ai_chat::LlmService;
+    auto& llm = LlmService::instance();
+    const QString session = QStringLiteral("plugin-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+
+    bool left_out = false;
+    const ai_chat::ModelChoice choice = plugin_host_agent_choice(&left_out);
+    const QString left_out_notice =
+        left_out ? QStringLiteral("Codex cannot answer without tools — answered by %1").arg(choice.label) : QString();
+
+    auto* listener = new QObject(&llm);
+    QObject::connect(&llm, &LlmService::finished_streaming, listener,
+                     [session, left_out_notice, listener, done = std::move(done)](const ai_chat::LlmResponse& r) {
+                         if (r.origin_session_id != session)
+                             return;
+                         plugin::AgentReply reply;
+                         reply.ok = r.success && !r.content.trimmed().isEmpty();
+                         reply.cancelled = r.cancelled;
+                         if (reply.ok)
+                             reply.text = r.content;
+                         else if (!r.unavailable_notice.isEmpty())
+                             reply.error = r.unavailable_notice;
+                         else
+                             reply.error = r.error.isEmpty() ? QStringLiteral("The model returned an empty answer.")
+                                                             : r.error;
+                         reply.model = !r.fallback_notice.isEmpty() ? r.fallback_notice
+                                       : !left_out_notice.isEmpty() ? left_out_notice
+                                       : !r.route_label.isEmpty()   ? r.route_label
+                                                                    : r.model;
+                         listener->deleteLater();
+                         done(reply);
+                     });
+
+    ai_chat::ChatRoute route;
+    route.skip_harness = QString::fromLatin1(kPluginHostNoHarness);
+    route.system_prompt = request.instructions;
+    route.text_only = true;
+    llm.chat_streaming(
+        request.prompt, {}, [](const QString&, bool) {}, LlmService::ToolPolicy::None, session, route);
+    return [session]() { LlmService::instance().cancel_active_request(session); };
+}
 
 HostBackends plugin_host_backends() {
     using plugin::Stored;
@@ -122,6 +222,9 @@ HostBackends plugin_host_backends() {
         }
     };
     b.state_view = [](QWidget* parent) -> plugin::IStateView* { return make_plugin_state_view(parent); };
+    b.agent_available = plugin_host_agent_available;
+    b.agent_model = plugin_host_agent_model;
+    b.agent_start = plugin_host_agent_start;
     return b;
 }
 
