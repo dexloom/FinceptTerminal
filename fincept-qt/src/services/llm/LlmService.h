@@ -129,6 +129,13 @@ struct ChatRoute {
     /// Empty = the server default (medium). Applies to the Fincept model; high and above
     /// cost extra credits per model call (the server's price table decides how many).
     QString effort{};
+    /// Replaces the configured system prompt (global or profile) for this request.
+    std::optional<QString> system_prompt{};
+    /// The answer is text and nothing else: a tool call the model writes is never
+    /// run, the request is not announced to views that follow a chat turn
+    /// (request_started / request_chunk) and Fincept's terminal context is not
+    /// asked for. For requests that carry text from outside (plugins).
+    bool text_only = false;
 };
 
 /// (chunk_text, is_done) — invoked on a background thread.

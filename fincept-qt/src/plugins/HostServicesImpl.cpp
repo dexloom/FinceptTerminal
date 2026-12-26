@@ -6,6 +6,8 @@
 #include <QPointer>
 #include <QTimer>
 
+#include <map>
+
 namespace fincept::plugins {
 
 QString plugin_setting_key(const QString& plugin_id, const QString& key) {
@@ -121,6 +123,130 @@ class PluginScreenStateView final : public plugin::IScreenState {
     std::function<void(QWidget*)> fn_;
 };
 
+/// One per plugin, holding only that plugin's runs: another's id is not found.
+class PluginAgent final : public QObject, public plugin::IAgent {
+  public:
+    explicit PluginAgent(const HostBackends& b)
+        : available_(b.agent_available), model_(b.agent_model), start_(b.agent_start) {}
+
+    bool wired() const { return available_ && model_ && start_; }
+
+    bool available(QString* why_not) override { return available_(why_not); }
+    QString model() override { return model_(); }
+
+    quint64 run(const plugin::AgentRequest& request, const QObject* context,
+                std::function<void(const plugin::AgentReply&)> callback) override {
+        if (!context || !callback)
+            return 0;
+        static quint64 last_id = 0; // across plugins, so an id is never ambiguous
+        const quint64 id = ++last_id;
+        Run& run = runs_[id];
+        run.context = context;
+        run.callback = std::move(callback);
+        run.context_gone = connect(context, &QObject::destroyed, this, [this, id]() { drop(id); });
+
+        QString why_not;
+        if (!available_(&why_not)) {
+            plugin::AgentReply reply;
+            reply.error = why_not;
+            settle(id, reply);
+            return id;
+        }
+        const int timeout = request.timeout_ms > 0 ? request.timeout_ms : plugin::AgentRequest{}.timeout_ms;
+        run.timer = std::make_unique<QTimer>();
+        run.timer->setSingleShot(true);
+        connect(run.timer.get(), &QTimer::timeout, this, [this, id, timeout]() {
+            plugin::AgentReply reply;
+            reply.error = QStringLiteral("The AI model did not answer within %1 seconds.").arg((timeout + 999) / 1000);
+            abort(id, reply);
+        });
+        run.timer->start(timeout);
+
+        auto stop = start_(request, [self = QPointer<PluginAgent>(this), id](const plugin::AgentReply& reply) {
+            if (self)
+                self->settle(id, reply);
+        });
+        const auto it = runs_.find(id);
+        if (it != runs_.end())
+            it->second.stop = std::move(stop);
+        return id;
+    }
+
+    void cancel(quint64 id) override {
+        plugin::AgentReply reply;
+        reply.cancelled = true;
+        reply.error = QStringLiteral("Cancelled.");
+        abort(id, reply);
+    }
+
+  private:
+    struct Run {
+        QPointer<const QObject> context;
+        std::function<void(const plugin::AgentReply&)> callback;
+        std::function<void()> stop;
+        std::unique_ptr<QTimer> timer;
+        QMetaObject::Connection context_gone;
+        plugin::AgentReply reply;
+        bool settled = false; ///< `reply` is final and on its way
+    };
+
+    /// The run's answer. The first one counts.
+    void settle(quint64 id, const plugin::AgentReply& reply) {
+        const auto it = runs_.find(id);
+        if (it == runs_.end() || it->second.settled)
+            return;
+        Run& run = it->second;
+        run.settled = true;
+        run.reply = reply;
+        if (run.timer)
+            run.timer->stop();
+        QTimer::singleShot(0, this, [this, id]() { deliver(id); });
+    }
+
+    /// Cancel or timeout: `reply` replaces whatever is not delivered yet.
+    void abort(quint64 id, const plugin::AgentReply& reply) {
+        const auto it = runs_.find(id);
+        if (it == runs_.end())
+            return;
+        if (it->second.settled) {
+            it->second.reply = reply;
+            return;
+        }
+        // Settled first: stopping may report the run as ended right away.
+        auto stop = std::move(it->second.stop);
+        settle(id, reply);
+        if (stop)
+            stop();
+    }
+
+    void deliver(quint64 id) {
+        const auto it = runs_.find(id);
+        if (it == runs_.end())
+            return;
+        Run run = std::move(it->second);
+        runs_.erase(it);
+        disconnect(run.context_gone);
+        if (run.context)
+            run.callback(run.reply);
+    }
+
+    /// The context is gone: nobody waits, so stop spending on it.
+    void drop(quint64 id) {
+        const auto it = runs_.find(id);
+        if (it == runs_.end())
+            return;
+        auto stop = it->second.settled ? std::function<void()>() : std::move(it->second.stop);
+        runs_.erase(it);
+        if (stop)
+            stop();
+    }
+
+    std::function<bool(QString*)> available_;
+    std::function<QString()> model_;
+    decltype(HostBackends::agent_start) start_;
+    std::map<quint64, Run> runs_;
+};
+
 class HostServices final : public OwnedHostServices {
   public:
     HostServices(const QString& id, const HostBackends& b)
@@ -132,7 +258,7 @@ class HostServices final : public OwnedHostServices {
                     b.setting_remove),
           secrets_([id](const QString& key) { return plugin_secret_key(id, key); }, b.secret_read, b.secret_write,
                    b.secret_remove),
-          theme_(b.theme), state_(b.state_changed), log_(id, b.log), state_view_(b.state_view) {}
+          theme_(b.theme), state_(b.state_changed), log_(id, b.log), state_view_(b.state_view), agent_(b) {}
 
     QString plugin_id() const override { return id_; }
     plugin::IHttp& http() override { return http_; }
@@ -144,7 +270,11 @@ class HostServices final : public OwnedHostServices {
     plugin::IStateView* create_state_view(QWidget* parent) override {
         return state_view_ ? state_view_(parent) : nullptr;
     }
-    void* query_service(const char*) override { return nullptr; }
+    void* query_service(const char* iid) override {
+        if (qstrcmp(iid, FINCEPT_PLUGIN_AGENT_IID) == 0 && agent_.wired())
+            return static_cast<plugin::IAgent*>(&agent_);
+        return nullptr;
+    }
 
   private:
     QString id_;
@@ -155,6 +285,7 @@ class HostServices final : public OwnedHostServices {
     PluginScreenStateView state_;
     PluginLog log_;
     std::function<plugin::IStateView*(QWidget*)> state_view_;
+    PluginAgent agent_;
 };
 
 } // namespace

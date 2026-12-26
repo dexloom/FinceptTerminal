@@ -237,6 +237,19 @@ struct ToolPolicyGuard {
     ToolPolicyGuard& operator=(const ToolPolicyGuard&) = delete;
 };
 
+/// ChatRoute::text_only for the request on this thread. ToolPolicy::None alone
+/// only leaves the tools out of the request: a call written in the reply would
+/// still be run.
+inline thread_local bool t_text_only = false;
+
+struct TextOnlyGuard {
+    bool prev;
+    explicit TextOnlyGuard(bool on) : prev(t_text_only) { t_text_only = on; }
+    ~TextOnlyGuard() { t_text_only = prev; }
+    TextOnlyGuard(const TextOnlyGuard&) = delete;
+    TextOnlyGuard& operator=(const TextOnlyGuard&) = delete;
+};
+
 inline bool effective_tools_enabled(bool global_tools_enabled) {
     return global_tools_enabled && t_request_policy != LlmService::ToolPolicy::None;
 }
