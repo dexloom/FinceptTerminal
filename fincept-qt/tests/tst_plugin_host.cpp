@@ -85,6 +85,50 @@ HostBackends fake_backends(FakeStores& stores, FakeTheme& theme) {
     return b;
 }
 
+/// Stands in for the terminal's AI model: requests end when the test says so.
+struct FakeAgent {
+    struct Run {
+        plugin::AgentRequest request;
+        std::function<void(const plugin::AgentReply&)> done;
+        bool stopped = false;
+    };
+    QList<std::shared_ptr<Run>> runs;
+    QString why_not;           ///< not empty = unavailable
+    bool answer_at_once = false; ///< report the end from inside start
+
+    void wire(HostBackends& b) {
+        b.agent_available = [this](QString* why) {
+            if (why)
+                *why = why_not;
+            return why_not.isEmpty();
+        };
+        b.agent_model = []() { return QStringLiteral("fake-model"); };
+        b.agent_start = [this](const plugin::AgentRequest& request,
+                               std::function<void(const plugin::AgentReply&)> done) {
+            auto run = std::make_shared<Run>(Run{request, std::move(done)});
+            runs << run;
+            if (answer_at_once)
+                answer(runs.size() - 1, QStringLiteral("at once"));
+            return std::function<void()>([run]() {
+                run->stopped = true;
+                plugin::AgentReply reply; // the terminal reports a stopped run right away
+                reply.error = QStringLiteral("stopped by the backend");
+                run->done(reply);
+            });
+        };
+    }
+    void answer(int index, const QString& text) {
+        plugin::AgentReply reply;
+        reply.ok = true;
+        reply.text = text;
+        runs.at(index)->done(reply);
+    }
+};
+
+plugin::IAgent* agent_of(OwnedHostServices& host) {
+    return static_cast<plugin::IAgent*>(host.query_service(FINCEPT_PLUGIN_AGENT_IID));
+}
+
 /// A throwaway data folder with a plugins folder in it.
 struct Sandbox {
     QTemporaryDir root;
@@ -731,6 +775,155 @@ class TestPluginHost : public QObject {
         QTRY_COMPARE(calls, 3);
         QVERIFY(got.ok());
         QVERIFY(post_server.requests.startsWith("POST "));
+    }
+
+    void the_agent_is_offered_by_iid_and_only_with_a_backend() {
+        FakeStores stores;
+        FakeTheme theme;
+        HostBackends b = fake_backends(stores, theme);
+        auto without = make_host_services("one", b);
+        QVERIFY(!without->query_service(FINCEPT_PLUGIN_AGENT_IID));
+
+        FakeAgent fake;
+        fake.wire(b);
+        auto host = make_host_services("one", b);
+        QVERIFY(agent_of(*host));
+        QVERIFY(!host->query_service("in.fincept.terminal.Agent/2"));
+        QVERIFY(!host->query_service(""));
+        QVERIFY(!host->query_service(nullptr));
+        QCOMPARE(agent_of(*host)->model(), QString("fake-model"));
+        QVERIFY(agent_of(*host)->available(nullptr));
+        fake.why_not = "Not now.";
+        QString why;
+        QVERIFY(!agent_of(*host)->available(&why));
+        QCOMPARE(why, QString("Not now."));
+    }
+
+    void an_agent_reply_comes_later_and_once() {
+        FakeStores stores;
+        FakeTheme theme;
+        FakeAgent fake;
+        HostBackends b = fake_backends(stores, theme);
+        fake.wire(b);
+        auto host = make_host_services("one", b);
+        plugin::IAgent* agent = agent_of(*host);
+        QObject context;
+        QList<plugin::AgentReply> got;
+        const auto keep = [&got](const plugin::AgentReply& r) { got << r; };
+
+        QCOMPARE(agent->run({}, nullptr, keep), 0ULL);
+        QCOMPARE(agent->run({}, &context, {}), 0ULL);
+        QVERIFY(fake.runs.isEmpty());
+
+        const quint64 id = agent->run({"be brief", "why?"}, &context, keep);
+        QVERIFY(id != 0);
+        QCOMPARE(fake.runs.size(), 1);
+        QCOMPARE(fake.runs.first()->request.instructions, QString("be brief"));
+        QCOMPARE(fake.runs.first()->request.prompt, QString("why?"));
+        fake.answer(0, "because");
+        fake.answer(0, "again");
+        QVERIFY(got.isEmpty());
+        QTRY_COMPARE(got.size(), 1);
+        QVERIFY(got.first().ok);
+        QCOMPARE(got.first().text, QString("because"));
+        agent->cancel(id); // over already
+        QTest::qWait(20);
+        QCOMPARE(got.size(), 1);
+        QVERIFY(!fake.runs.first()->stopped);
+
+        fake.answer_at_once = true; // still not from inside run()
+        agent->run({}, &context, keep);
+        QCOMPARE(got.size(), 1);
+        QTRY_COMPARE(got.size(), 2);
+        QCOMPARE(got.last().text, QString("at once"));
+
+        fake.answer_at_once = false;
+        fake.why_not = "Sign in first.";
+        agent->run({}, &context, keep);
+        QCOMPARE(got.size(), 2);
+        QTRY_COMPARE(got.size(), 3);
+        QVERIFY(!got.last().ok && !got.last().cancelled);
+        QCOMPARE(got.last().error, QString("Sign in first."));
+        QCOMPARE(fake.runs.size(), 2); // nothing was started
+    }
+
+    void a_destroyed_context_stops_the_run_without_a_reply() {
+        FakeStores stores;
+        FakeTheme theme;
+        FakeAgent fake;
+        HostBackends b = fake_backends(stores, theme);
+        fake.wire(b);
+        auto host = make_host_services("one", b);
+        int calls = 0;
+        const auto count = [&calls](const plugin::AgentReply&) { ++calls; };
+
+        auto context = std::make_unique<QObject>();
+        agent_of(*host)->run({}, context.get(), count);
+        context.reset();
+        QVERIFY(fake.runs.at(0)->stopped);
+
+        context = std::make_unique<QObject>(); // gone after the end, before the reply
+        agent_of(*host)->run({}, context.get(), count);
+        fake.answer(1, "late");
+        context.reset();
+        QVERIFY(!fake.runs.at(1)->stopped);
+        QTest::qWait(20);
+        QCOMPARE(calls, 0);
+    }
+
+    void a_run_is_cancelled_by_its_own_plugin_only() {
+        FakeStores stores;
+        FakeTheme theme;
+        FakeAgent fake;
+        HostBackends b = fake_backends(stores, theme);
+        fake.wire(b);
+        auto one = make_host_services("one", b);
+        auto two = make_host_services("two", b);
+        QObject context;
+        QList<plugin::AgentReply> got;
+        const auto keep = [&got](const plugin::AgentReply& r) { got << r; };
+
+        const quint64 id = agent_of(*one)->run({}, &context, keep);
+        const quint64 other = agent_of(*two)->run({}, &context, keep);
+        QVERIFY(id != other);
+        agent_of(*two)->cancel(id);
+        agent_of(*one)->cancel(other);
+        QVERIFY(!fake.runs.at(0)->stopped && !fake.runs.at(1)->stopped);
+
+        agent_of(*one)->cancel(id);
+        QVERIFY(fake.runs.at(0)->stopped);
+        QVERIFY(!fake.runs.at(1)->stopped);
+        QVERIFY(got.isEmpty());
+        QTRY_COMPARE(got.size(), 1);
+        QVERIFY(got.first().cancelled && !got.first().ok);
+        QTest::qWait(20);
+        QCOMPARE(got.size(), 1);
+
+        fake.answer(1, "done"); // cancelled before the answer was delivered
+        agent_of(*two)->cancel(other);
+        QTRY_COMPARE(got.size(), 2);
+        QVERIFY(got.last().cancelled && got.last().text.isEmpty());
+    }
+
+    void an_agent_run_times_out() {
+        FakeStores stores;
+        FakeTheme theme;
+        FakeAgent fake;
+        HostBackends b = fake_backends(stores, theme);
+        fake.wire(b);
+        auto host = make_host_services("one", b);
+        QObject context;
+        QList<plugin::AgentReply> got;
+        plugin::AgentRequest request;
+        request.timeout_ms = 20;
+        agent_of(*host)->run(request, &context, [&got](const plugin::AgentReply& r) { got << r; });
+        QTRY_COMPARE(got.size(), 1);
+        QVERIFY(fake.runs.first()->stopped);
+        QVERIFY(!got.first().ok && !got.first().cancelled);
+        QVERIFY2(got.first().error.contains("did not answer"), qPrintable(got.first().error));
+        fake.answer(0, "too late");
+        QTest::qWait(20);
+        QCOMPARE(got.size(), 1);
     }
 
     void added_screens_are_found_by_command_search() {
